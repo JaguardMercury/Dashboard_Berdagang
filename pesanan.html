@@ -1,0 +1,1405 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pesanan - BERDAGANG</title>
+    <meta name="description" content="Manajemen pesanan online berdasarkan stok produk">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="pesanan.css">
+    <style>
+        /* ── Pesanan chip (tabel) ─────────────────────────────── */
+        .pesanan-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            background: #ede9fe;
+            color: #5b21b6;
+            border: 1px solid #c4b5fd;
+            border-radius: 20px;
+            padding: 4px 10px;
+            font-size: 12px;
+            font-weight: 500;
+            cursor: pointer;
+            max-width: 180px;
+            transition: background .15s, box-shadow .15s;
+            white-space: nowrap;
+            overflow: hidden;
+        }
+        .pesanan-chip:hover {
+            background: #ddd6fe;
+            box-shadow: 0 2px 8px rgba(91,33,182,.2);
+        }
+        .pesanan-chip-icon { font-size: 11px; flex-shrink: 0; }
+        .pesanan-chip-text {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .pesanan-chip-arrow { font-size: 9px; flex-shrink: 0; opacity: .6; }
+        .pesanan-empty-chip { color: #9ca3af; font-size: 13px; }
+
+        /* ── Detail Modal ─────────────────────────────────────── */
+        .detail-modal-box {
+            width: 560px;
+            max-width: 96vw;
+            max-height: 90vh;
+            display: flex;
+            flex-direction: column;
+        }
+        .detail-modal-body {
+            flex: 1;
+            overflow-y: auto;
+            padding: 0 24px 8px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+        .detail-section {
+            background: #f9fafb;
+            border: 1px solid #e5e7eb;
+            border-radius: 10px;
+            padding: 14px 16px;
+        }
+        .detail-section-title {
+            font-size: 13px;
+            font-weight: 700;
+            color: #374151;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+        .detail-item-count {
+            margin-left: auto;
+            background: #6d28d9;
+            color: #fff;
+            font-size: 11px;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-weight: 600;
+        }
+        .detail-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .detail-row {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            font-size: 13px;
+        }
+        .detail-label {
+            min-width: 120px;
+            color: #6b7280;
+            flex-shrink: 0;
+        }
+        .detail-val {
+            color: #111827;
+            font-weight: 500;
+            flex: 1;
+        }
+        .detail-resi { color: #0f766e; }
+        .detail-status-badge {
+            display: inline-block;
+            padding: 2px 10px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: capitalize;
+        }
+        /* Produk list */
+        .detail-items-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .detail-item-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: #fff;
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            padding: 10px 12px;
+        }
+        .detail-item-left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .detail-item-avatar {
+            width: 36px;
+            height: 36px;
+            background: linear-gradient(135deg, #6d28d9, #8b5cf6);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #fff;
+            font-size: 14px;
+            flex-shrink: 0;
+        }
+        .detail-item-info { display: flex; flex-direction: column; gap: 2px; }
+        .detail-item-name { font-size: 13px; font-weight: 600; color: #111827; }
+        .detail-item-price { font-size: 12px; color: #6b7280; }
+        .detail-item-subtotal { font-size: 13px; font-weight: 700; color: #5b21b6; }
+        .detail-total-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 12px;
+            background: #ede9fe;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            color: #4c1d95;
+            margin-top: 4px;
+        }
+        .detail-total-val { font-size: 16px; font-weight: 800; }
+        .detail-no-items {
+            text-align: center;
+            padding: 20px;
+            color: #9ca3af;
+            font-size: 13px;
+        }
+        .detail-no-items i { font-size: 28px; margin-bottom: 8px; display: block; }
+        /* ── Status Expired ──────────────────────────────────── */
+        .status-expired {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            background: #fee2e2;
+            color: #dc2626;
+            border: 1px solid #fca5a5;
+            border-radius: 20px;
+            padding: 4px 10px;
+            font-size: 12px;
+            font-weight: 700;
+        }
+        .status-select.expired {
+            background: #fee2e2;
+            color: #dc2626;
+            border-color: #fca5a5;
+        }
+        /* KPI card Expired */
+        .kpi-card-sm.expired {
+            border: 1px solid #fecaca;
+            cursor: pointer;
+            transition: border-color 0.2s;
+        }
+        .kpi-card-sm.expired i { color: #dc2626; }
+        .kpi-card-sm.expired.kpi-active { border-color: #dc2626; background: #fff5f5; }
+    </style>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+    const { useState, useEffect, useRef, useMemo } = React;
+    const supabase = window.supabase.createClient(
+        "https://dqaemhwixndczeitfela.supabase.co",
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRxYWVtaHdpeG5kY3plaXRmZWxhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzI4NjM3NjksImV4cCI6MjA4ODQzOTc2OX0.vIVlUFGW8juZa4IWQCGrARqhxCXJ1MpPeUPOjsmjn-c"
+    );
+
+    const PLATFORMS = ['WhatsApp Bot', 'Telegram Bot', 'Manual'];
+    // Nilai platform yang tersimpan di DB dari chatbot n8n
+    const PLATFORM_DB_VALUES = ['whatsapp', 'telegram', 'manual', 'WhatsApp Bot', 'Telegram Bot', 'Manual'];
+
+    // Helper: normalize platform untuk display
+    function platformLabel(val) {
+        if (!val) return '—';
+        const v = val.toLowerCase();
+        if (v === 'whatsapp' || v === 'whatsapp bot') return 'WhatsApp Bot';
+        if (v === 'telegram' || v === 'telegram bot') return 'Telegram Bot';
+        if (v === 'manual') return 'Manual';
+        return val;
+    }
+    function platformIcon(val) {
+        const v = (val || '').toLowerCase();
+        if (v.includes('whatsapp')) return <i className="fab fa-whatsapp"></i>;
+        if (v.includes('telegram')) return <i className="fab fa-telegram"></i>;
+        return <i className="fas fa-user"></i>;
+    }
+    function normalizeStockSource(val) {
+        const v = (val || '').toLowerCase();
+        if (v.includes('whatsapp')) return 'whatsapp';
+        if (v.includes('telegram')) return 'telegram';
+        return 'kasir';
+    }
+    const fmt = n => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
+    const fmtDate = s => s ? new Date(s).toLocaleDateString('id-ID', { day:'2-digit', month:'short', year:'numeric' }) : '-';
+
+    /* ─── Sidebar ─────────────────────────────────────────────────── */
+    function Sidebar({ isExpanded, onMouseEnter, onMouseLeave }) {
+        return (
+            <aside className={`sidebar ${isExpanded ? 'expanded' : 'collapsed'}`}
+                onMouseEnter={onMouseEnter} onMouseLeave={onMouseLeave}>
+                <div className="sidebar-header">
+                    <div className="logo-container"><i className="fas fa-bars"></i></div>
+                    <h2>BERDAGANG</h2>
+                </div>
+                <nav className="sidebar-nav">
+                    <a href="dashboard.html" className="nav-item" title="Dashboard">
+                        <i className="fas fa-th-large"></i><span>Dashboard</span>
+                    </a>
+                    <a href="pesanan.html" className="nav-item active" title="Pesanan">
+                        <i className="fas fa-shopping-bag"></i><span>Pesanan</span>
+                    </a>
+                    <a href="penjualan.html" className="nav-item" title="Penjualan">
+                        <i className="fas fa-shopping-cart"></i><span>Penjualan</span>
+                    </a>
+                    <a href="produk.html" className="nav-item" title="Produk">
+                        <i className="fas fa-cube"></i><span>Produk</span>
+                    </a>
+                    <a href="kasir.html" className="nav-item" title="Kasir">
+                        <i className="fas fa-cash-register"></i><span>Kasir</span>
+                    </a>
+                </nav>
+            </aside>
+        );
+    }
+
+    /* ─── Top Header ──────────────────────────────────────────────── */
+    function TopHeader({ onMenuToggle }) {
+        const [userName, setUserName] = useState('Admin');
+        useEffect(() => {
+            supabase.auth.getUser().then(({ data }) => {
+                if (data && data.user) setUserName(data.user.user_metadata?.full_name || data.user.email.split('@')[0]);
+                else window.location.href = 'index.html';
+            });
+        }, []);
+        async function handleLogout() {
+            await supabase.auth.signOut();
+            setTimeout(() => { window.location.href = 'index.html'; }, 200);
+        }
+        return (
+            <header className="top-header">
+                <div className="header-left">
+                    <button className="menu-toggle" onClick={onMenuToggle}><i className="fas fa-bars"></i></button>
+                    <div className="header-title">
+                        <span className="header-page-title"><i className="fas fa-shopping-bag"></i> Pesanan Online</span>
+                    </div>
+                </div>
+                <div className="header-right">
+                    <div className="user-profile">
+                        <div className="user-info">
+                            <p className="user-name">{userName}</p>
+                            <button className="logout-btn" onClick={handleLogout}>Logout</button>
+                        </div>
+                    </div>
+                </div>
+            </header>
+        );
+    }
+
+    /* ─── Product Picker dalam Modal ─────────────────────────────── */
+    function ProductPicker({ products, cartItems, onAdd, onRemove, onQtyChange }) {
+        const [prodSearch, setProdSearch] = useState('');
+        const filtered = products.filter(p =>
+            p.name.toLowerCase().includes(prodSearch.toLowerCase()) ||
+            (p.code && p.code.toLowerCase().includes(prodSearch.toLowerCase()))
+        );
+
+        return (
+            <div className="product-picker">
+                <div className="picker-header">
+                    <span className="picker-label"><i className="fas fa-boxes"></i> Pilih Produk dari Stok</span>
+                </div>
+
+                {/* Keranjang pilihan */}
+                {cartItems.length > 0 && (
+                    <div className="cart-preview">
+                        {cartItems.map(item => (
+                            <div key={item.id} className="cart-row">
+                                <span className="cart-name">{item.name}</span>
+                                <div className="cart-qty-ctrl">
+                                    <button className="qty-btn" onClick={() => onQtyChange(item.id, item.qty - 1)}>−</button>
+                                    <span className="qty-num">{item.qty}</span>
+                                    <button className="qty-btn" onClick={() => onQtyChange(item.id, item.qty + 1)}
+                                        disabled={item.qty >= item.stock}>+</button>
+                                </div>
+                                <span className="cart-subtotal">{fmt(item.sell_price * item.qty)}</span>
+                                <button className="cart-remove" onClick={() => onRemove(item.id)}>
+                                    <i className="fas fa-times"></i>
+                                </button>
+                            </div>
+                        ))}
+                        <div className="cart-total-row">
+                            <span>Total</span>
+                            <span className="cart-total-val">{fmt(cartItems.reduce((s, i) => s + i.sell_price * i.qty, 0))}</span>
+                        </div>
+                    </div>
+                )}
+
+                {/* Grid produk */}
+                <div className="prod-search-wrap">
+                    <i className="fas fa-search"></i>
+                    <input placeholder="Cari produk..." value={prodSearch}
+                        onChange={e => setProdSearch(e.target.value)} className="prod-search-input" />
+                </div>
+                <div className="prod-grid">
+                    {filtered.length === 0 && <p className="no-prod">Produk tidak ditemukan</p>}
+                    {filtered.map(p => {
+                        const inCart = cartItems.find(c => c.id === p.id);
+                        const habis = p.stock <= 0;
+                        return (
+                            <div key={p.id}
+                                className={`prod-chip ${inCart ? 'selected' : ''} ${habis ? 'habis' : ''}`}
+                                onClick={() => !habis && (inCart ? onRemove(p.id) : onAdd(p))}>
+                                <span className="chip-name">{p.name}</span>
+                                <span className="chip-price">{fmt(p.sell_price)}</span>
+                                <span className={`chip-stock ${p.stock <= 3 ? 'low' : ''} ${habis ? 'empty' : ''}`}>
+                                    {habis ? 'Habis' : `Stok: ${p.stock}`}
+                                </span>
+                                {inCart && <span className="chip-check"><i className="fas fa-check"></i></span>}
+                            </div>
+                        );
+                    })}
+                </div>
+            </div>
+        );
+    }
+
+    /* ─── Modal Tambah / Edit Pesanan ────────────────────────────── */
+    function PesananModal({ mode, data, products, onClose, onSave }) {
+        const isEdit = mode === 'edit';
+
+        /* Parse cartItems dari data existing jika edit */
+        const parseCart = () => {
+            if (!isEdit) return [];
+            // Prioritas 1: dari order_items yang sudah di-join
+            if (data?.order_items && data.order_items.length > 0) {
+                return data.order_items.map(i => ({
+                    id:         i.product_id,
+                    qty:        i.qty,
+                    name:       i.products?.name || '',
+                    sell_price: i.qty > 0 ? i.subtotal / i.qty : 0,
+                    stock:      999,
+                }));
+            }
+            // Fallback: cart_data JSON lama
+            try { return JSON.parse(data?.cart_data || data?._cart || '[]'); } catch { return []; }
+        };
+
+        const [form, setForm] = useState({
+            order_code:   data?.order_code   || '',
+            platform:     data?.platform     || PLATFORMS[0],
+            nama:         data?.nama         || '',
+            phone:        data?.phone        || '',
+            alamat:       data?.alamat       || '',
+            status_pesanan: data?.status_pesanan || 'pending',
+            status_pembayaran: data?.status_pembayaran || 'pending',
+            no_resi:      data?.no_resi      || '',
+        });
+        const [cartItems, setCartItems] = useState(parseCart());
+        const [saving, setSaving] = useState(false);
+
+        const totalHarga = cartItems.reduce((s, i) => s + i.sell_price * i.qty, 0);
+        const pesananText = cartItems.length > 0
+            ? cartItems.map(i => `${i.name} (${i.qty}x)`).join(', ')
+            : '';
+
+        function handle(e) {
+            const { name, value } = e.target;
+            setForm(prev => ({
+                ...prev, [name]: value,
+                ...(name === 'status_pembayaran' && value === 'pending' ? { no_resi: '' } : {})
+            }));
+        }
+
+        function addToCart(p) {
+            setCartItems(prev => {
+                const ex = prev.find(c => c.id === p.id);
+                if (ex) return prev.map(c => c.id === p.id ? { ...c, qty: Math.min(c.qty + 1, p.stock) } : c);
+                return [...prev, { ...p, qty: 1 }];
+            });
+        }
+        function removeFromCart(id) {
+            setCartItems(prev => prev.filter(c => c.id !== id));
+        }
+        function changeQty(id, qty) {
+            if (qty <= 0) { removeFromCart(id); return; }
+            setCartItems(prev => prev.map(c => c.id === id ? { ...c, qty } : c));
+        }
+
+        async function submit(e) {
+            e.preventDefault();
+            if (!form.order_code.trim() || !form.nama.trim()) return;
+            if (cartItems.length === 0) { alert('Pilih minimal 1 produk!'); return; }
+            setSaving(true);
+            await onSave({
+                ...form,
+                pesanan: pesananText,
+                total_bayar: totalHarga,
+                _cart: JSON.stringify(cartItems),
+            });
+            setSaving(false);
+        }
+
+        const isDone = form.status_pembayaran === 'paid';
+
+        return (
+            <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
+                <div className="modal-box modal-wide">
+                    <div className="modal-header">
+                        <p className="modal-title">
+                            <i className={`fas ${isEdit ? 'fa-edit' : 'fa-plus-circle'}`}></i>
+                            {isEdit ? ' Edit Pesanan' : ' Tambah Pesanan Baru'}
+                        </p>
+                        <button className="modal-close-btn" onClick={onClose}><i className="fas fa-times"></i></button>
+                    </div>
+
+                    <form className="modal-form" onSubmit={submit}>
+                        {/* Kolom kiri: info pemesan */}
+                        <div className="modal-cols">
+                            <div className="modal-col-left">
+                                <div className="form-section-title"><i className="fas fa-user"></i> Info Pemesan</div>
+
+                                <div className="form-row-2">
+                                    <div className="form-group">
+                                        <label>Kode Pemesanan *</label>
+                                        <input name="order_code" value={form.order_code} onChange={handle}
+                                            placeholder="Contoh: ORD-001" required autoFocus />
+                                    </div>
+                                    <div className="form-group">
+                                        <label>Platform</label>
+                                        <select name="platform" value={form.platform} onChange={handle}>
+                                            {PLATFORMS.map(p => <option key={p} value={p}>{p}</option>)}
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div className="form-group">
+                                    <label>Nama Pemesan *</label>
+                                    <input name="nama" value={form.nama} onChange={handle}
+                                        placeholder="Nama lengkap" required />
+                                </div>
+
+                                <div className="form-group">
+                                    <label>Alamat Pengiriman</label>
+                                    <input name="alamat" value={form.alamat} onChange={handle}
+                                        placeholder="Alamat lengkap pengiriman" />
+                                </div>
+
+                                <div className="form-row-2">
+                                    <div className="form-group">
+                                        <label>No. WhatsApp / HP</label>
+                                        <input name="phone" value={form.phone} onChange={handle}
+                                            placeholder="Contoh: 628..." />
+                                    </div>
+                                    <div className="form-group">
+                                        <label>Status Pesanan</label>
+                                        <select name="status_pesanan" value={form.status_pesanan} onChange={handle}>
+                                            <option value="pending">Pending</option>
+                                            <option value="processing">Processing</option>
+                                            <option value="shipped">Shipped</option>
+                                            <option value="delivered">Delivered</option>
+                                            <option value="done">Done</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div className="form-row-2">
+                                    <div className="form-group">
+                                        <label>Status Pembayaran</label>
+                                        <select name="status_pembayaran" value={form.status_pembayaran} onChange={handle}
+                                            disabled
+                                            className={`status-select ${
+                                                isDone ? 'done' :
+                                                form.status_pembayaran === 'expired' ? 'expired' : 'unpaid'
+                                            }`}>
+                                            <option value="pending">⏳ Pending</option>
+                                            <option value="paid">✅ Paid</option>
+                                            <option value="expired">❌ Expired</option>
+                                        </select>
+                                    </div>
+                                    <div className="form-group">
+                                        <label className={!isDone ? 'label-disabled' : ''}>
+                                            No. Resi {!isDone && <span className="label-hint">(Aktif jika Paid)</span>}
+                                        </label>
+                                        <input name="no_resi" value={form.no_resi} onChange={handle}
+                                            placeholder={isDone ? "Masukkan nomor resi" : "—"}
+                                            disabled={!isDone}
+                                            className={!isDone ? 'input-frozen' : ''} />
+                                    </div>
+                                </div>
+
+                                {/* Summary pesanan */}
+                                {pesananText && (
+                                    <div className="pesanan-summary">
+                                        <div className="pesanan-summary-label"><i className="fas fa-receipt"></i> Ringkasan Pesanan</div>
+                                        <div className="pesanan-summary-text">{pesananText}</div>
+                                        <div className="pesanan-summary-total">Total: <strong>{fmt(totalHarga)}</strong></div>
+                                    </div>
+                                )}
+                            </div>
+
+                            {/* Kolom kanan: pilih produk */}
+                            <div className="modal-col-right">
+                                <div className="form-section-title"><i className="fas fa-box-open"></i> Pilih Produk</div>
+                                <ProductPicker
+                                    products={products}
+                                    cartItems={cartItems}
+                                    onAdd={addToCart}
+                                    onRemove={removeFromCart}
+                                    onQtyChange={changeQty}
+                                />
+                            </div>
+                        </div>
+
+                        <div className="modal-actions">
+                            <button type="button" className="btn-cancel" onClick={onClose}>Batal</button>
+                            <button type="submit" className="btn-save" disabled={saving || cartItems.length === 0}>
+                                {saving
+                                    ? <><i className="fas fa-spinner fa-spin"></i> Menyimpan...</>
+                                    : isEdit ? 'Simpan Perubahan' : `Buat Pesanan${cartItems.length > 0 ? ' — ' + fmt(totalHarga) : ''}`}
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        );
+    }
+
+    /* ─── Modal Konfirmasi Hapus ──────────────────────────────────── */
+    function DeleteModal({ kode, onClose, onConfirm, loading }) {
+        return (
+            <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
+                <div className="confirm-box">
+                    <i className="fas fa-exclamation-triangle confirm-icon"></i>
+                    <h3>Hapus Pesanan?</h3>
+                    <p>Pesanan <strong>{kode}</strong> akan dihapus permanen.</p>
+                    <div className="confirm-actions">
+                        <button className="btn-cancel" onClick={onClose}>Batal</button>
+                        <button className="btn-confirm-del" onClick={onConfirm} disabled={loading}>
+                            {loading ? 'Menghapus...' : 'Ya, Hapus'}
+                        </button>
+                    </div>
+                </div>
+            </div>
+        );
+    }
+
+    /* ─── Resi Inline Editor ──────────────────────────────────────── */
+    function ResiCell({ order, onSave }) {
+        const isDone = order.status_pembayaran === 'paid';
+        const [editing, setEditing] = useState(false);
+        const [val, setVal] = useState(order.no_resi || '');
+        const inputRef = useRef(null);
+
+        useEffect(() => { if (editing && inputRef.current) inputRef.current.focus(); }, [editing]);
+
+        async function save() {
+            if (val.trim() !== (order.no_resi || '')) await onSave(order.id, val.trim());
+            setEditing(false);
+        }
+
+        if (!isDone) return <span className="resi-frozen"><i className="fas fa-lock"></i> —</span>;
+
+        if (editing) {
+            return (
+                <div className="resi-edit-wrap">
+                    <input ref={inputRef} className="resi-input" value={val}
+                        onChange={e => setVal(e.target.value)}
+                        onKeyDown={e => { if (e.key === 'Enter') save(); if (e.key === 'Escape') setEditing(false); }}
+                        placeholder="Nomor resi" />
+                    <button className="resi-save-btn" onClick={save}><i className="fas fa-check"></i></button>
+                    <button className="resi-cancel-btn" onClick={() => setEditing(false)}><i className="fas fa-times"></i></button>
+                </div>
+            );
+        }
+        return (
+            <div className="resi-display" onClick={() => setEditing(true)} title="Klik untuk edit resi">
+                {order.no_resi
+                    ? <><i className="fas fa-truck"></i> <span>{order.no_resi}</span></>
+                    : <span className="resi-empty"><i className="fas fa-pencil-alt"></i> Input Resi</span>}
+            </div>
+        );
+    }
+
+    /* ─── Modal Khusus Input Resi ─────────────────────────────────── */
+    function ResiModal({ order, onClose, onSave }) {
+        const [resi, setResi] = useState(order.no_resi || '');
+        const [saving, setSaving] = useState(false);
+        const inputRef = useRef(null);
+
+        useEffect(() => { if (inputRef.current) inputRef.current.focus(); }, []);
+
+        async function submit(e) {
+            e.preventDefault();
+            if (!resi.trim()) return;
+            setSaving(true);
+            await onSave(order.id, resi.trim());
+            setSaving(false);
+        }
+
+        return (
+            <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
+                <div className="modal-box resi-modal-box">
+                    <div className="modal-header">
+                        <p className="modal-title">
+                            <i className="fas fa-truck"></i> Input Nomor Resi
+                        </p>
+                        <button className="modal-close-btn" onClick={onClose}><i className="fas fa-times"></i></button>
+                    </div>
+
+                    {/* Info Pesanan */}
+                    <div className="resi-order-info">
+                        <div className="resi-info-row">
+                            <span className="resi-info-label">Kode Pesanan</span>
+                            <span className="resi-info-val kode-badge">{order.order_code}</span>
+                        </div>
+                        <div className="resi-info-row">
+                            <span className="resi-info-label">Pemesan</span>
+                            <span className="resi-info-val">{order.nama}</span>
+                        </div>
+                        <div className="resi-info-row">
+                            <span className="resi-info-label">Alamat</span>
+                            <span className="resi-info-val">{order.alamat || '—'}</span>
+                        </div>
+                        <div className="resi-info-row">
+                            <span className="resi-info-label">Pesanan</span>
+                            <span className="resi-info-val">
+                                {order.pesanan && order.pesanan !== '—'
+                                    ? order.pesanan
+                                    : (order.order_items && order.order_items.length > 0
+                                        ? order.order_items.map(i => `${i.products?.name || 'Produk'} (${i.qty}x)`).join(', ')
+                                        : '—')}
+                            </span>
+                        </div>
+                        <div className="resi-info-row">
+                            <span className="resi-info-label">Total</span>
+                            <span className="resi-info-val resi-total">{fmt(order.total_bayar)}</span>
+                        </div>
+                    </div>
+
+                    {/* Input Resi */}
+                    <form className="resi-modal-form" onSubmit={submit}>
+                        <div className="form-group">
+                            <label>Nomor Resi Pengiriman</label>
+                            <input
+                                ref={inputRef}
+                                value={resi}
+                                onChange={e => setResi(e.target.value)}
+                                placeholder="Contoh: JNE123456789, SICEPAT9876..."
+                                className="resi-big-input"
+                            />
+                            <span className="resi-input-hint">
+                                <i className="fas fa-info-circle"></i>
+                                Masukkan nomor resi dari kurir (JNE, J&T, SiCepat, dll.)
+                            </span>
+                        </div>
+                        <div className="modal-actions">
+                            <button type="button" className="btn-cancel" onClick={onClose}>Batal</button>
+                            <button type="submit" className="btn-save" disabled={saving || !resi.trim()}>
+                                {saving
+                                    ? <><i className="fas fa-spinner fa-spin"></i> Menyimpan...</>
+                                    : <><i className="fas fa-truck"></i> Simpan Resi</>}
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        );
+    }
+
+    /* ─── Modal Detail Pesanan ────────────────────────────────────── */
+    function DetailPesananModal({ order, onClose }) {
+        const items = order.order_items || [];
+        const totalItem = items.reduce((s, i) => s + i.qty, 0);
+
+        const statusPesananColor = {
+            pending:    '#f59e0b',
+            processing: '#3b82f6',
+            shipped:    '#8b5cf6',
+            done:       '#10b981',
+            delivered:  '#10b981',
+        }[order.status_pesanan?.toLowerCase()] || '#6b7280';
+
+        return (
+            <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
+                <div className="modal-box detail-modal-box">
+                    <div className="modal-header">
+                        <p className="modal-title">
+                            <i className="fas fa-receipt"></i> Detail Pesanan
+                        </p>
+                        <button className="modal-close-btn" onClick={onClose}>
+                            <i className="fas fa-times"></i>
+                        </button>
+                    </div>
+
+                    <div className="detail-modal-body">
+                        {/* Info Umum */}
+                        <div className="detail-section">
+                            <div className="detail-section-title">
+                                <i className="fas fa-info-circle"></i> Informasi Pesanan
+                            </div>
+                            <div className="detail-grid">
+                                <div className="detail-row">
+                                    <span className="detail-label">Kode Pesanan</span>
+                                    <span className="detail-val">
+                                        <span className="kode-badge">{order.order_code}</span>
+                                    </span>
+                                </div>
+                                <div className="detail-row">
+                                    <span className="detail-label">Tanggal</span>
+                                    <span className="detail-val">{fmtDate(order.created_at)}</span>
+                                </div>
+                                <div className="detail-row">
+                                    <span className="detail-label">Platform</span>
+                                    <span className="detail-val">
+                                        <span className={`platform-badge platform-${platformLabel(order.platform).replace(/\s+/g,'-').toLowerCase()}`}>
+                                            {platformIcon(order.platform)} {platformLabel(order.platform)}
+                                        </span>
+                                    </span>
+                                </div>
+                                <div className="detail-row">
+                                    <span className="detail-label">Status Pesanan</span>
+                                    <span className="detail-val">
+                                        <span className="detail-status-badge" style={{background: statusPesananColor + '20', color: statusPesananColor, border: `1px solid ${statusPesananColor}40`}}>
+                                            {order.status_pesanan || 'pending'}
+                                        </span>
+                                    </span>
+                                </div>
+                                <div className="detail-row">
+                                    <span className="detail-label">Status Bayar</span>
+                                    <span className="detail-val">
+                                        <span className={`status-toggle ${
+                                                order.status_pembayaran === 'paid' ? 'status-done' :
+                                                order.status_pembayaran === 'expired' ? 'status-expired' :
+                                                'status-unpaid'
+                                            }`} style={{display:'inline-flex'}}>
+                                            {order.status_pembayaran === 'paid'
+                                                ? <><i className="fas fa-check-circle"></i> Paid</>
+                                                : order.status_pembayaran === 'expired'
+                                                ? <><i className="fas fa-times-circle"></i> Expired</>
+                                                : <><i className="fas fa-clock"></i> Pending</>}
+                                        </span>
+                                    </span>
+                                </div>
+                                {order.no_resi && (
+                                    <div className="detail-row">
+                                        <span className="detail-label">No. Resi</span>
+                                        <span className="detail-val detail-resi">
+                                            <i className="fas fa-truck"></i> {order.no_resi}
+                                        </span>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+
+                        {/* Info Pemesan */}
+                        <div className="detail-section">
+                            <div className="detail-section-title">
+                                <i className="fas fa-user"></i> Data Pemesan
+                            </div>
+                            <div className="detail-grid">
+                                <div className="detail-row">
+                                    <span className="detail-label">Nama</span>
+                                    <span className="detail-val"><strong>{order.nama}</strong></span>
+                                </div>
+                                <div className="detail-row">
+                                    <span className="detail-label">No. HP</span>
+                                    <span className="detail-val">{order.phone || '—'}</span>
+                                </div>
+                                <div className="detail-row detail-row-full">
+                                    <span className="detail-label">Alamat</span>
+                                    <span className="detail-val">{order.alamat || '—'}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Daftar Produk */}
+                        <div className="detail-section">
+                            <div className="detail-section-title">
+                                <i className="fas fa-boxes"></i> Produk yang Dipesan
+                                <span className="detail-item-count">{totalItem} item</span>
+                            </div>
+                            {items.length > 0 ? (
+                                <div className="detail-items-list">
+                                    {items.map((item, idx) => {
+                                        const nama  = item.products?.name || 'Produk';
+                                        const harga = item.qty > 0 ? item.subtotal / item.qty : 0;
+                                        return (
+                                            <div key={idx} className="detail-item-row">
+                                                <div className="detail-item-left">
+                                                    <div className="detail-item-avatar">
+                                                        <i className="fas fa-tshirt"></i>
+                                                    </div>
+                                                    <div className="detail-item-info">
+                                                        <span className="detail-item-name">{nama}</span>
+                                                        <span className="detail-item-price">{fmt(harga)} × {item.qty}</span>
+                                                    </div>
+                                                </div>
+                                                <span className="detail-item-subtotal">{fmt(item.subtotal)}</span>
+                                            </div>
+                                        );
+                                    })}
+                                    <div className="detail-total-row">
+                                        <span>Total Pembayaran</span>
+                                        <span className="detail-total-val">{fmt(order.total_bayar)}</span>
+                                    </div>
+                                </div>
+                            ) : (
+                                <div className="detail-no-items">
+                                    <i className="fas fa-box-open"></i>
+                                    <p>Data item produk tidak tersedia</p>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+
+                    <div className="modal-actions" style={{padding:'16px 24px', borderTop:'1px solid #e5e7eb'}}>
+                        <button className="btn-cancel" onClick={onClose}>Tutup</button>
+                    </div>
+                </div>
+            </div>
+        );
+    }
+
+    /* ─── Main Pesanan Page ───────────────────────────────────────── */
+
+    function Pesanan() {
+        const [sidebarExpanded, setSidebarExpanded] = useState(false);
+        const [orders, setOrders]         = useState([]);
+        const [products, setProducts]     = useState([]);
+        const [loading, setLoading]       = useState(true);
+        const [search, setSearch]         = useState('');
+        const [filterStatus, setFilterStatus]       = useState('all');
+        const [filterPlatform, setFilterPlatform]   = useState('all');
+        const [modalMode, setModalMode]   = useState(null);
+        const [editTarget, setEditTarget] = useState(null);
+        const [deleteTarget, setDeleteTarget] = useState(null);
+        const [resiTarget, setResiTarget] = useState(null);
+        const [detailTarget, setDetailTarget] = useState(null);
+        const [delLoading, setDelLoading] = useState(false);
+        const [toast, setToast]           = useState(null);
+
+        useEffect(() => {
+            fetchOrders();
+            fetchProducts();
+        }, []);
+
+        function showToast(msg, type = 'success') {
+            setToast({ msg, type });
+            setTimeout(() => setToast(null), 3000);
+        }
+
+        async function fetchOrders() {
+            setLoading(true);
+            try {
+                // Query 1: ambil semua orders
+                const { data: ordersData, error: ordersError } = await supabase
+                    .from('orders')
+                    .select('*')
+                    .order('created_at', { ascending: false });
+
+                if (ordersError) {
+                    console.error('fetchOrders error:', ordersError);
+                    setLoading(false);
+                    return;
+                }
+
+                if (!ordersData || ordersData.length === 0) {
+                    setOrders([]);
+                    setLoading(false);
+                    return;
+                }
+
+                // Query 2: ambil semua order_items + nama produk sekaligus
+                const orderIds = ordersData.map(o => o.id);
+                const { data: itemsData } = await supabase
+                    .from('order_items')
+                    .select('order_id, qty, subtotal, product_id, products(name)')
+                    .in('order_id', orderIds);
+
+                // Gabungkan: map items ke masing-masing order
+                const itemsByOrder = {};
+                (itemsData || []).forEach(item => {
+                    if (!itemsByOrder[item.order_id]) itemsByOrder[item.order_id] = [];
+                    itemsByOrder[item.order_id].push(item);
+                });
+
+                const mapped = ordersData.map(o => {
+                    const items = itemsByOrder[o.id] || [];
+                    const pesananText = items.length > 0
+                        ? items.map(i => `${i.products?.name || 'Produk'} (${i.qty}x)`).join(', ')
+                        : (o.pesanan || '—');
+                    return { ...o, order_items: items, pesanan: pesananText };
+                });
+
+                setOrders(mapped);
+            } catch(e) {
+                console.error('fetchOrders exception:', e);
+            }
+            setLoading(false);
+        }
+
+        async function fetchProducts() {
+            const { data } = await supabase
+                .from('products')
+                .select('id, name, code, stock, sell_price, image_url')
+                .order('name');
+            if (data) setProducts(data);
+        }
+
+        async function handleSave(form) {
+            const { _cart, ...payload } = form;
+            const cartItems = (() => { try { return JSON.parse(_cart || '[]'); } catch { return []; } })();
+            payload.cart_data = _cart || null;
+
+            if (modalMode === 'add') {
+                const { data: newOrder, error } = await supabase
+                    .from('orders')
+                    .insert([payload])
+                    .select()
+                    .single();
+                if (error) { showToast('Gagal menambah: ' + error.message, 'error'); return; }
+
+                // Simpan detail ke order_items
+                if (cartItems.length > 0) {
+                    const itemsPayload = cartItems.map(i => ({
+                        order_id:   newOrder.id,
+                        product_id: i.id,
+                        qty:        i.qty,
+                        subtotal:   i.sell_price * i.qty,
+                    }));
+                    await supabase.from('order_items').insert(itemsPayload);
+                }
+
+                if (payload.status_pembayaran === 'paid') {
+                    await adjustStock({
+                        ...newOrder,
+                        order_items: cartItems.map(i => ({
+                            product_id: i.id, qty: i.qty, products: { name: i.name }
+                        }))
+                    }, 'keluar');
+                }
+                showToast('Pesanan berhasil ditambahkan! 🎉');
+
+            } else {
+                const oldStatus = editTarget?.status_pembayaran;
+                const newStatus = payload.status_pembayaran;
+
+                const { error } = await supabase.from('orders').update(payload).eq('id', editTarget.id);
+                if (error) { showToast('Gagal menyimpan: ' + error.message, 'error'); return; }
+
+                // Update order_items: hapus lama, insert baru
+                if (cartItems.length > 0) {
+                    await supabase.from('order_items').delete().eq('order_id', editTarget.id);
+                    const itemsPayload = cartItems.map(i => ({
+                        order_id:   editTarget.id,
+                        product_id: i.id,
+                        qty:        i.qty,
+                        subtotal:   i.sell_price * i.qty,
+                    }));
+                    await supabase.from('order_items').insert(itemsPayload);
+                }
+
+                const orderCtx = {
+                    ...editTarget, ...payload,
+                    order_items: cartItems.map(i => ({
+                        product_id: i.id, qty: i.qty, products: { name: i.name }
+                    }))
+                };
+                if (newStatus === 'paid' && oldStatus !== 'paid') {
+                    await adjustStock(orderCtx, 'keluar');
+                    showToast('Pesanan disimpan — Stok dikurangi ✅');
+                } else if (newStatus === 'pending' && oldStatus === 'paid') {
+                    await adjustStock(orderCtx, 'masuk');
+                    showToast('Pesanan disimpan — Stok dikembalikan ⏳');
+                } else {
+                    showToast('Pesanan berhasil diperbarui!');
+                }
+            }
+            setModalMode(null); setEditTarget(null);
+            fetchOrders();
+            fetchProducts();
+        }
+
+
+        async function handleDelete() {
+            setDelLoading(true);
+            const { error } = await supabase.from('orders').delete().eq('id', deleteTarget.id);
+            if (error) showToast('Gagal hapus: ' + error.message, 'error');
+            else showToast('Pesanan dihapus!');
+            setDelLoading(false); setDeleteTarget(null);
+            fetchOrders();
+        }
+
+        /* Kurangi atau kembalikan stok produk + catat ke stock_movements */
+        async function adjustStock(order, direction) {
+            let cartItems = [];
+
+            // Prioritas 1: dari order_items yang sudah di-join (in-memory)
+            const joinedItems = order.order_items || [];
+            if (joinedItems.length > 0) {
+                cartItems = joinedItems.map(i => ({
+                    id:   i.product_id,
+                    qty:  i.qty,
+                    name: i.products?.name || '',
+                }));
+            }
+
+            // Prioritas 2: query order_items langsung dari DB
+            if (cartItems.length === 0 && order.id) {
+                const { data: dbItems } = await supabase
+                    .from('order_items')
+                    .select('qty, product_id, products(name)')
+                    .eq('order_id', order.id);
+                if (dbItems && dbItems.length > 0) {
+                    cartItems = dbItems.map(i => ({
+                        id:   i.product_id,
+                        qty:  i.qty,
+                        name: i.products?.name || '',
+                    }));
+                }
+            }
+
+            // Prioritas 3: fallback cart_data JSON (pesanan manual lama)
+            if (cartItems.length === 0) {
+                const rawCart = order.cart_data || order._cart || null;
+                if (!rawCart) {
+                    showToast('⚠️ Data produk tidak ditemukan — stok tidak diubah.', 'error');
+                    return;
+                }
+                try { cartItems = JSON.parse(rawCart); } catch {
+                    showToast('⚠️ Format data cart tidak valid — stok tidak diubah.', 'error');
+                    return;
+                }
+            }
+
+            if (cartItems.length === 0) {
+                showToast('⚠️ Cart kosong — stok tidak diubah.', 'error');
+                return;
+            }
+
+            for (const item of cartItems) {
+                if (!item.id || !item.qty) continue;
+                const { data: prod } = await supabase
+                    .from('products').select('stock').eq('id', item.id).single();
+                if (!prod) continue;
+                const newStock = direction === 'keluar'
+                    ? Math.max(0, (prod.stock || 0) - item.qty)
+                    : (prod.stock || 0) + item.qty;
+                await supabase.from('products').update({ stock: newStock }).eq('id', item.id);
+                await supabase.from('stock_movements').insert([{
+                    product_id:   item.id,
+                    product_name: item.name,
+                    type:         direction,
+                    qty:          item.qty,
+                    notes:        direction === 'keluar'
+                        ? `Pesanan Online #${order.order_code}`
+                        : `Dibatalkan/Pending #${order.order_code}`,
+                    stoked_by: normalizeStockSource(order.platform),
+                }]);
+            }
+        }
+
+        async function handleStatusChange(id, newStatus) {
+            // Cari order yang sedang diubah
+            const order = orders.find(o => o.id === id);
+            const oldStatus = order?.status_pembayaran;
+
+            const patch = { status_pembayaran: newStatus };
+            if (newStatus === 'pending') patch.no_resi = null;
+            const { error } = await supabase.from('orders').update(patch).eq('id', id);
+            if (error) { showToast('Gagal ubah status: ' + error.message, 'error'); return; }
+
+            // Atur stok
+            if (order) {
+                if (newStatus === 'paid' && oldStatus !== 'paid') {
+                    // Baru saja Paid → kurangi stok
+                    await adjustStock(order, 'keluar');
+                } else if (newStatus === 'pending' && oldStatus === 'paid') {
+                    // Dibatalkan kembali ke Pending → kembalikan stok
+                    await adjustStock(order, 'masuk');
+                }
+            }
+
+            showToast(newStatus === 'paid' ? 'Status: Paid ✅ — Stok dikurangi' : 'Status: Pending ⏳ — Stok dikembalikan');
+            fetchOrders();
+            fetchProducts(); // refresh stok di product picker
+        }
+
+        async function handleResiSave(id, resi) {
+            const order = orders.find(o => o.id === id);
+            const { error } = await supabase.from('orders').update({ 
+                no_resi: resi,
+                status_pesanan: 'done'
+            }).eq('id', id);
+            if (error) { showToast('Gagal simpan resi: ' + error.message, 'error'); return; }
+
+            // Hit webhook n8n
+            if (order) {
+                try {
+                    const payloadData = {
+                         nama: String(order.nama || ''),
+    phone: String(order.phone || ''),
+    platform: String(order.platform || ''),
+    no_resi: String(resi || ''),
+    order_id: String(order.order_code || ''),
+    id_tele: String(order.id_tele || '')
+
+                    };
+                    await fetch("https://n8n-p8pfxialfnol.timah.sumopod.my.id/webhook/notif-resi", {
+                        method: "POST",
+                        body: JSON.stringify(payloadData)
+                    });
+                } catch(e) {
+                    console.error("Webhook error:", e);
+                }
+            }
+
+            showToast('Nomor resi disimpan & dikirim ke webhook! 📦');
+            fetchOrders();
+        }
+
+        const filtered = useMemo(() => orders.filter(o => {
+            const q = search.toLowerCase();
+            const matchSearch = !q || [o.order_code, o.nama, o.alamat, o.pesanan, o.phone]
+                .some(v => v && v.toLowerCase().includes(q));
+            const matchStatus   = filterStatus   === 'all' || o.status_pembayaran === filterStatus;
+            const matchPlatform = filterPlatform === 'all' ||
+                platformLabel(o.platform) === platformLabel(filterPlatform) ||
+                (o.platform || '').toLowerCase() === (filterPlatform || '').toLowerCase();
+            return matchSearch && matchStatus && matchPlatform;
+        }), [orders, search, filterStatus, filterPlatform]);
+
+        const countAll     = orders.length;
+        const countDone    = orders.filter(o => o.status_pembayaran === 'paid').length;
+        const countUnpaid  = orders.filter(o => o.status_pembayaran === 'pending').length;
+        const countExpired = orders.filter(o => o.status_pembayaran === 'expired').length;
+
+        return (
+            <div className="dashboard-container">
+                <Sidebar isExpanded={sidebarExpanded}
+                    onMouseEnter={() => setSidebarExpanded(true)}
+                    onMouseLeave={() => setSidebarExpanded(false)} />
+
+                <main className="main-content">
+                    <TopHeader onMenuToggle={() => setSidebarExpanded(s => !s)} />
+
+                    <div className="dashboard-content">
+
+                        {/* KPI Cards */}
+                        <div className="kpi-row">
+                            <div className={`kpi-card-sm all ${filterStatus==='all'?'kpi-active':''}`} onClick={() => setFilterStatus('all')}>
+                                <i className="fas fa-list"></i>
+                                <div><div className="kpi-num">{countAll}</div><div className="kpi-lbl">Total Pesanan</div></div>
+                            </div>
+                            <div className={`kpi-card-sm done ${filterStatus==='paid'?'kpi-active':''}`} onClick={() => setFilterStatus('paid')}>
+                                <i className="fas fa-check-circle"></i>
+                                <div><div className="kpi-num">{countDone}</div><div className="kpi-lbl">Sudah Dibayar</div></div>
+                            </div>
+                            <div className={`kpi-card-sm unpaid ${filterStatus==='pending'?'kpi-active':''}`} onClick={() => setFilterStatus('pending')}>
+                                <i className="fas fa-clock"></i>
+                                <div><div className="kpi-num">{countUnpaid}</div><div className="kpi-lbl">Belum Dibayar</div></div>
+                            </div>
+                            <div className={`kpi-card-sm expired ${filterStatus==='expired'?'kpi-active':''}`} onClick={() => setFilterStatus('expired')}>
+                                <i className="fas fa-times-circle"></i>
+                                <div><div className="kpi-num">{countExpired}</div><div className="kpi-lbl">Expired</div></div>
+                            </div>
+                            <div className="kpi-card-sm products-info">
+                                <i className="fas fa-boxes"></i>
+                                <div><div className="kpi-num">{products.length}</div><div className="kpi-lbl">Jenis Produk</div></div>
+                            </div>
+                        </div>
+
+                        {/* Toolbar */}
+                        <div className="toolbar">
+                            <div className="toolbar-left">
+                                <div className="search-wrap">
+                                    <i className="fas fa-search search-icon"></i>
+                                    <input className="search-input" placeholder="Cari kode, nama, pesanan..."
+                                        value={search} onChange={e => setSearch(e.target.value)} />
+                                </div>
+                                <select className="filter-select" value={filterStatus} onChange={e => setFilterStatus(e.target.value)}>
+                                    <option value="all">Semua Status</option>
+                                    <option value="paid">✅ Paid</option>
+                                    <option value="pending">⏳ Pending</option>
+                                    <option value="expired">❌ Expired</option>
+                                </select>
+                                <select className="filter-select" value={filterPlatform} onChange={e => setFilterPlatform(e.target.value)}>
+                                    <option value="all">Semua Platform</option>
+                                    {PLATFORMS.map(p => <option key={p} value={p}>{p}</option>)}
+                                </select>
+                            </div>
+                            <button className="btn-add" onClick={() => { setEditTarget(null); setModalMode('add'); }}>
+                                <i className="fas fa-plus"></i> Tambah Pesanan
+                            </button>
+                        </div>
+
+                        {/* Table */}
+                        <div className="table-card">
+                            <div className="table-wrap">
+                                <table className="orders-table">
+                                    <thead>
+                                        <tr>
+                                            <th>#</th>
+                                            <th>Tanggal</th>
+                                            <th>Kode Pemesanan</th>
+                                            <th>Platform</th>
+                                            <th>Nama</th>
+                                            <th>No. HP</th>
+                                            <th>Alamat</th>
+                                            <th>Pesanan</th>
+                                            <th>Total Bayar</th>
+                                            <th>Status Pesanan</th>
+                                            <th>Status Bayar</th>
+                                            <th>No. Resi</th>
+                                            <th style={{textAlign:'center'}}>Aksi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {loading && (
+                                            <tr><td colSpan="11" className="td-empty">
+                                                <i className="fas fa-spinner fa-spin"></i> Memuat data...
+                                            </td></tr>
+                                        )}
+                                        {!loading && filtered.length === 0 && (
+                                            <tr><td colSpan="11" className="td-empty">
+                                                <i className="fas fa-inbox"></i>
+                                                <p>{orders.length === 0
+                                                    ? 'Belum ada pesanan. Klik "Tambah Pesanan" untuk mulai.'
+                                                    : 'Tidak ada pesanan yang cocok.'}</p>
+                                            </td></tr>
+                                        )}
+                                        {filtered.map((o, i) => (
+                                            <tr key={o.id}>
+                                                <td className="td-no">{i + 1}</td>
+                                                <td className="td-date">{fmtDate(o.created_at)}</td>
+                                                <td><span className="kode-badge">{o.order_code}</span></td>
+                                                <td>
+                                                    <span className={`platform-badge platform-${platformLabel(o.platform).replace(/\s+/g,'-').toLowerCase()}`}>
+                                                        {platformIcon(o.platform)}
+                                                        {' '}{platformLabel(o.platform)}
+                                                    </span>
+                                                </td>
+                                                <td className="td-nama">{o.nama}</td>
+                                                <td className="td-phone">{o.phone || '—'}</td>
+                                                <td className="td-alamat" title={o.alamat}>{o.alamat || '—'}</td>
+                                                <td className="td-pesanan">
+                                                    {o.pesanan && o.pesanan !== '—' ? (
+                                                        <span
+                                                            className="pesanan-chip"
+                                                            onClick={() => setDetailTarget(o)}
+                                                            title="Klik untuk lihat detail pesanan">
+                                                            <i className="fas fa-box-open pesanan-chip-icon"></i>
+                                                            <span className="pesanan-chip-text">
+                                                                {o.pesanan.length > 28 ? o.pesanan.substring(0, 28) + '…' : o.pesanan}
+                                                            </span>
+                                                            <i className="fas fa-chevron-right pesanan-chip-arrow"></i>
+                                                        </span>
+                                                    ) : (
+                                                        <span className="pesanan-empty-chip">—</span>
+                                                    )}
+                                                </td>
+                                                <td className="td-harga">{fmt(o.total_bayar)}</td>
+                                                <td><span style={{textTransform:'capitalize'}}>{o.status_pesanan || 'pending'}</span></td>
+                                                <td>
+                                                    <span
+                                                        className={`status-toggle ${
+                                                            o.status_pembayaran === 'paid' ? 'status-done' :
+                                                            o.status_pembayaran === 'expired' ? 'status-expired' :
+                                                            'status-unpaid'
+                                                        }`}
+                                                        style={{display:'inline-block', cursor:'default'}}
+                                                        title="Status Bayar dari database">
+                                                        {o.status_pembayaran === 'paid'
+                                                            ? <><i className="fas fa-check-circle"></i> Paid</>
+                                                            : o.status_pembayaran === 'expired'
+                                                            ? <><i className="fas fa-times-circle"></i> Expired</>
+                                                            : <><i className="fas fa-clock"></i> Pending</>}
+                                                    </span>
+                                                </td>
+                                                <td><ResiCell order={o} onSave={handleResiSave} /></td>
+                                                <td>
+                                                    <div className="action-btns">
+                                                        <button className="btn-resi"
+                                                            title={
+                                                                o.status_pembayaran === 'paid' ? 'Input / Edit Resi' :
+                                                                o.status_pembayaran === 'expired' ? 'Pembayaran expired' :
+                                                                'Bayar dulu untuk input resi'
+                                                            }
+                                                            disabled={o.status_pembayaran !== 'paid'}
+                                                            onClick={() => setResiTarget(o)}>
+                                                            <i className="fas fa-truck"></i>
+                                                        </button>
+                                                        <button className="btn-edit" title="Edit"
+                                                            onClick={() => { setEditTarget(o); setModalMode('edit'); }}>
+                                                            <i className="fas fa-edit"></i>
+                                                        </button>
+                                                        <button className="btn-del" title="Hapus"
+                                                            onClick={() => setDeleteTarget(o)}>
+                                                            <i className="fas fa-trash"></i>
+                                                        </button>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div className="table-footer">
+                                Menampilkan <strong>{filtered.length}</strong> dari <strong>{orders.length}</strong> pesanan
+                            </div>
+                        </div>
+                    </div>
+                </main>
+
+                {/* Modals */}
+                {(modalMode === 'add' || modalMode === 'edit') && (
+                    <PesananModal
+                        mode={modalMode}
+                        data={editTarget}
+                        products={products}
+                        onClose={() => { setModalMode(null); setEditTarget(null); }}
+                        onSave={handleSave}
+                    />
+                )}
+                {deleteTarget && (
+                    <DeleteModal kode={deleteTarget.order_code}
+                        onClose={() => setDeleteTarget(null)}
+                        onConfirm={handleDelete}
+                        loading={delLoading} />
+                )}
+                {resiTarget && (
+                    <ResiModal
+                        order={resiTarget}
+                        onClose={() => setResiTarget(null)}
+                        onSave={async (id, resi) => {
+                            await handleResiSave(id, resi);
+                            setResiTarget(null);
+                        }}
+                    />
+                )}
+                {detailTarget && (
+                    <DetailPesananModal
+                        order={detailTarget}
+                        onClose={() => setDetailTarget(null)}
+                    />
+                )}
+
+                {/* Toast */}
+                {toast && (
+                    <div className={`toast toast-${toast.type}`}>
+                        <i className={`fas ${toast.type === 'success' ? 'fa-check-circle' : 'fa-exclamation-circle'}`}></i>
+                        {toast.msg}
+                    </div>
+                )}
+            </div>
+        );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<Pesanan />);
+</script>
+</body>
+</html>

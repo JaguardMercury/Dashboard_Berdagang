@@ -1,0 +1,1420 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>Produk - BERDAGANG</title>
+
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="produk.css">
+
+  <!-- React -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+
+  <!-- Babel -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <!-- Supabase -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <!-- html2pdf -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+  
+
+</head>
+
+<body>
+
+  <div id="root"></div>
+
+  <script type="text/babel">
+
+    const supabase = window.supabase.createClient(
+      "https://dqaemhwixndczeitfela.supabase.co",
+      "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRxYWVtaHdpeG5kY3plaXRmZWxhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzI4NjM3NjksImV4cCI6MjA4ODQzOTc2OX0.vIVlUFGW8juZa4IWQCGrARqhxCXJ1MpPeUPOjsmjn-c"
+    );
+
+    const { useState, useEffect, useRef } = React;
+
+
+
+    /* ================= FILTER HEADER COMPONENT ================= */
+    function FilterHeader({ label, value, onChange, options, isActive }) {
+      const [open, setOpen] = useState(false);
+      const ref = useRef(null);
+
+      useEffect(() => {
+        function handleClickOutside(e) {
+          if (ref.current && !ref.current.contains(e.target)) setOpen(false);
+        }
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+      }, []);
+
+      return (
+        <div className="fh-wrap" ref={ref}>
+          <button
+            className={"fh-btn" + (isActive ? " fh-btn-active" : "")}
+            onClick={() => setOpen(o => !o)}
+            type="button"
+          >
+            {label}
+            <i className={"fas fa-chevron-down fh-chevron" + (open ? " fh-chevron-open" : "")}></i>
+          </button>
+          {open && (
+            <div className="fh-dropdown">
+              {["", ...options].map(opt => (
+                <div
+                  key={opt || "__all__"}
+                  className={"fh-option" + (value === opt ? " fh-option-selected" : "")}
+                  onClick={() => { onChange(opt); setOpen(false); }}
+                >
+                  {opt === "" ? <span style={{color:'#aaa',fontStyle:'italic'}}>Semua</span> : opt}
+                  {value === opt && <i className="fas fa-check fh-check"></i>}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+
+    /* ================= SIDEBAR ================= */
+
+    function Sidebar({ isExpanded, onMouseEnter, onMouseLeave }) {
+
+      return (
+
+        <aside
+          className={`sidebar ${isExpanded ? "expanded" : "collapsed"}`}
+          onMouseEnter={onMouseEnter}
+          onMouseLeave={onMouseLeave}
+        >
+
+          <div className="sidebar-header">
+
+            <div className="logo-container">
+              <i className="fas fa-bars"></i>
+            </div>
+
+            <h2>BERDAGANG</h2>
+
+          </div>
+
+          <nav className="sidebar-nav">
+
+            <a href="dashboard.html" className="nav-item">
+              <i className="fas fa-th-large"></i>
+              <span>Dashboard</span>
+            </a>
+            <a href="penjualan.html" className="nav-item">
+              <i className="fas fa-shopping-cart"></i>
+              <span>Penjualan</span>
+            </a>
+            <a href="pesanan.html" className="nav-item">
+              <i className="fas fa-shopping-bag"></i>
+              <span>Pesanan</span>
+            </a>
+            <a href="produk.html" className="nav-item active">
+              <i className="fas fa-cube"></i>
+              <span>Produk</span>
+            </a>
+
+            <a href="kasir.html" className="nav-item">
+              <i className="fas fa-cash-register"></i>
+              <span>Kasir</span>
+            </a>
+
+          </nav>
+
+        </aside>
+
+      );
+
+    }
+
+
+    /* ================= HEADER ================= */
+
+    function TopHeader({ onMenuToggle }) {
+      const [userName, setUserName] = useState('Loading...');
+
+      useEffect(() => {
+        supabase.auth.getUser().then(({ data }) => {
+          if (data && data.user) {
+            setUserName(data.user.user_metadata?.full_name || data.user.email.split('@')[0]);
+          } else {
+            window.location.href = 'index.html';
+          }
+        });
+      }, []);
+
+      async function handleLogout() {
+        await supabase.auth.signOut();
+        setTimeout(() => { window.location.href = 'index.html'; }, 200);
+      }
+
+      return (
+        <header className="top-header">
+          <div className="header-left">
+            <button className="menu-toggle" onClick={onMenuToggle}>
+              <i className="fas fa-bars"></i>
+            </button>
+          </div>
+          <div className="header-right">
+            <a href="#" className="filter-link">Jelajahi Fitur 🚀</a>
+            <div className="user-profile">
+
+              <div className="user-info">
+                <p className="user-name">{userName}</p>
+                <button className="logout-btn" onClick={handleLogout}>Logout</button>
+              </div>
+            </div>
+          </div>
+        </header>
+      );
+    }
+
+
+    /* ================= STAT CARD ================= */
+
+    function StatCard({ label, value }) {
+
+      return (
+
+        <div className="stat-card">
+
+          <p className="stat-label">{label}</p>
+
+          <p className="stat-value">{value}</p>
+
+        </div>
+
+      );
+
+    }
+
+
+    /* ================= MODAL PRODUK (Tambah & Edit) ================= */
+
+    function ProdukModal({ onClose, onSave, initialData }) {
+
+      const isEdit = !!initialData;
+
+      const [form, setForm] = useState(
+        initialData
+          ? { name: initialData.name, code: initialData.code || '', qty: String(initialData.stock), price: String(initialData.price), sell: String(initialData.sell_price) }
+          : { name: '', code: '', qty: '', price: '', sell: '' }
+      );
+      const [imageFile, setImageFile] = useState(null);
+      const [imagePreview, setImagePreview] = useState(initialData && initialData.image_url ? initialData.image_url : null);
+      const [loading, setLoading] = useState(false);
+
+      function handleChange(e) {
+        setForm({ ...form, [e.target.name]: e.target.value });
+      }
+
+      function handleImageChange(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        setImageFile(file);
+        setImagePreview(URL.createObjectURL(file));
+      }
+
+      async function uploadImage(file) {
+        const ext = file.name.split('.').pop();
+        const fileName = `produk_${Date.now()}.${ext}`;
+        const { data, error } = await supabase.storage
+          .from('produk-images')
+          .upload(fileName, file, { upsert: true, contentType: file.type });
+        if (error) { console.error('Upload error:', error); return null; }
+        const { data: urlData } = supabase.storage.from('produk-images').getPublicUrl(fileName);
+        return urlData.publicUrl;
+      }
+
+      async function handleSubmit(e) {
+        e.preventDefault();
+        if (!form.name.trim()) return;
+        setLoading(true);
+
+        let image_url = initialData ? (initialData.image_url || null) : null;
+        if (imageFile) {
+          image_url = await uploadImage(imageFile);
+        }
+
+        await onSave({
+          name:  form.name,
+          code:  form.code,
+          qty:   Number(form.qty)   || 0,
+          price: Number(form.price) || 0,
+          sell:  Number(form.sell)  || 0,
+          image_url
+        });
+        setLoading(false);
+      }
+
+      return (
+        <div className="modal-overlay" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+          <div className="modal-box">
+            <p className="modal-title">
+              <i className={`fas ${isEdit ? 'fa-edit' : 'fa-plus-circle'}`} style={{ color: '#6c63ff', marginRight: 8 }}></i>
+              {isEdit ? 'Edit Produk' : 'Tambah Produk Baru'}
+            </p>
+            <form className="modal-form" onSubmit={handleSubmit}>
+
+              <div className="form-group">
+                <label>Nama Barang *</label>
+                <input type="text" name="name" placeholder="Contoh: Beras Premium 5kg"
+                  value={form.name} onChange={handleChange} required autoFocus />
+              </div>
+
+              <div className="form-group">
+                <label>Kode Barang</label>
+                <input type="text" name="code" placeholder="Contoh: BRS-001"
+                  value={form.code} onChange={handleChange} />
+              </div>
+
+              <div className="form-group">
+                <label>Gambar Produk</label>
+                <div className="img-upload-area">
+                  <input type="file" accept="image/*" onChange={handleImageChange} />
+                  {imagePreview ? (
+                    <div>
+                      <img src={imagePreview} className="img-upload-preview" alt="preview" />
+                      <div className="img-upload-change-hint"><i className="fas fa-camera"></i> Klik untuk ganti gambar</div>
+                    </div>
+                  ) : (
+                    <div className="img-upload-placeholder">
+                      <i className="fas fa-image"></i>
+                      Klik atau seret gambar ke sini
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="form-group">
+                <label>Qty / Stok</label>
+                <input type="number" name="qty" placeholder="0" min="0"
+                  value={form.qty} onChange={handleChange} />
+              </div>
+
+              <div className="form-group">
+                <label>Harga Pcs (Modal)</label>
+                <input type="number" name="price" placeholder="0" min="0"
+                  value={form.price} onChange={handleChange} />
+              </div>
+
+              <div className="form-group">
+                <label>Harga Jual</label>
+                <input type="number" name="sell" placeholder="0" min="0"
+                  value={form.sell} onChange={handleChange} />
+              </div>
+
+              <div className="modal-actions">
+                <button type="button" className="btn-cancel" onClick={onClose}>Batal</button>
+                <button type="submit" className="btn-save" disabled={loading}>
+                  {loading ? 'Menyimpan...' : (isEdit ? 'Simpan Perubahan' : 'Simpan Produk')}
+                </button>
+              </div>
+
+            </form>
+          </div>
+        </div>
+      );
+    }
+
+
+    /* ================= MODAL KONFIRMASI HAPUS ================= */
+
+    function KonfirmasiHapus({ nama, onCancel, onConfirm, loading }) {
+      return (
+        <div className="modal-overlay" onClick={(e) => { if (e.target === e.currentTarget) onCancel(); }}>
+          <div className="confirm-box">
+            <h3>Hapus Produk?</h3>
+            <p>Produk <strong>{nama}</strong> akan dihapus permanen dan tidak bisa dikembalikan.</p>
+            <div className="confirm-actions">
+              <button className="btn-cancel" onClick={onCancel}>Batal</button>
+              <button className="btn-confirm-del" onClick={onConfirm} disabled={loading}>
+                {loading ? 'Menghapus...' : 'Ya, Hapus'}
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+
+    /* ================= MODAL INPUT STOK ================= */
+
+    function StokModal({ onClose, onSave, products }) {
+      const [form, setForm] = useState({ product_id: '', qty: '', notes: '', type: 'masuk' });
+      const [loading, setLoading] = useState(false);
+
+      function handleChange(e) {
+        setForm({ ...form, [e.target.name]: e.target.value });
+      }
+
+      async function handleSubmit(e) {
+        e.preventDefault();
+        if (!form.product_id || !form.qty) return;
+        setLoading(true);
+        await onSave({ product_id: Number(form.product_id), qty: Number(form.qty), notes: form.notes, type: form.type });
+        setLoading(false);
+      }
+
+      return (
+        <div className="modal-overlay" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+          <div className="modal-box">
+            <p className="modal-title">
+              <i className="fas fa-boxes" style={{ color: '#6c63ff', marginRight: 8 }}></i>
+              Input Stok
+            </p>
+            <form className="modal-form" onSubmit={handleSubmit}>
+
+              <div className="form-group">
+                <label>Tipe</label>
+                <div className="radio-group">
+                  <div
+                    className={`radio-btn ${form.type === 'masuk' ? 'selected-masuk' : ''}`}
+                    onClick={() => setForm({ ...form, type: 'masuk' })}
+                  >
+                    <i className="fas fa-arrow-down" style={{ marginRight: 5 }}></i>Stok Masuk
+                  </div>
+                  <div
+                    className={`radio-btn ${form.type === 'keluar' ? 'selected-keluar' : ''}`}
+                    onClick={() => setForm({ ...form, type: 'keluar' })}
+                  >
+                    <i className="fas fa-arrow-up" style={{ marginRight: 5 }}></i>Stok Keluar
+                  </div>
+                </div>
+              </div>
+
+              <div className="form-group">
+                <label>Pilih Produk *</label>
+                <select name="product_id" value={form.product_id} onChange={handleChange} required
+                  style={{ width: '100%', padding: '10px 14px', border: '1.5px solid #e0e0e0', borderRadius: '10px', fontSize: '0.95rem', background: '#fafafa', boxSizing: 'border-box' }}
+                >
+                  <option value="">-- Pilih produk --</option>
+                  {products.map(p => (
+                    <option key={p.id} value={p.id}>{p.name} (Stok: {p.stock})</option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="form-group">
+                <label>Qty *</label>
+                <input type="number" name="qty" placeholder="0" min="1" value={form.qty} onChange={handleChange} required />
+              </div>
+
+              <div className="form-group">
+                <label>Catatan</label>
+                <input type="text" name="notes" placeholder="Opsional" value={form.notes} onChange={handleChange} />
+              </div>
+
+              <div className="modal-actions">
+                <button type="button" className="btn-cancel" onClick={onClose}>Batal</button>
+                <button type="submit" className="btn-save" disabled={loading}>
+                  {loading ? 'Menyimpan...' : 'Simpan'}
+                </button>
+              </div>
+
+            </form>
+          </div>
+        </div>
+      );
+    }
+
+
+    /* ================= REPORT MODAL ================= */
+
+    function ReportModal({ onClose, products, stockMovements }) {
+      const [downloading, setDownloading] = useState(false);
+
+      const now = new Date();
+      const dateStr = now.toLocaleDateString('id-ID', { weekday:'long', day:'2-digit', month:'long', year:'numeric' });
+      const timeStr = now.toLocaleTimeString('id-ID', { hour:'2-digit', minute:'2-digit' });
+
+      const totalItems     = products.length;
+      const totalStock     = products.reduce((s, p) => s + (p.stock || 0), 0);
+      const totalInventory = products.reduce((s, p) => s + ((p.price || 0) * (p.stock || 0)), 0);
+      const avgSell        = totalItems > 0 ? products.reduce((s, p) => s + (p.sell_price || 0), 0) / totalItems : 0;
+      const totalMasuk     = stockMovements.filter(m => m.type === 'masuk').reduce((s, m) => s + m.qty, 0);
+      const totalKeluar    = stockMovements.filter(m => m.type === 'keluar').reduce((s, m) => s + m.qty, 0);
+
+      const fmt = (n) => 'Rp ' + (n || 0).toLocaleString('id-ID');
+
+      async function handleDownload() {
+        setDownloading(true);
+        const el = document.getElementById('report-document');
+        const opt = {
+          margin:      [8, 8, 8, 8],
+          filename:    `Laporan-Produk-${now.toISOString().slice(0,10)}.pdf`,
+          image:       { type: 'jpeg', quality: 0.98 },
+          html2canvas: { scale: 2, useCORS: true, logging: false },
+          jsPDF:       { unit: 'mm', format: 'a4', orientation: 'landscape' }
+        };
+        await window.html2pdf().set(opt).from(el).save();
+        setDownloading(false);
+      }
+
+      return (
+        <div className="report-modal-overlay" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+          <div className="report-modal-box">
+
+            {/* Topbar */}
+            <div className="report-modal-topbar">
+              <div className="report-modal-topbar-title">
+                <i className="fas fa-file-pdf" style={{color:'#e53935'}}></i>
+                Preview Laporan Produk
+              </div>
+              <div className="report-modal-actions">
+                <button className="btn-close-report" onClick={onClose}>
+                  <i className="fas fa-times"></i> Tutup
+                </button>
+                <button className="btn-download-pdf" onClick={handleDownload} disabled={downloading}>
+                  <i className="fas fa-download"></i>
+                  {downloading ? 'Mengunduh...' : 'Unduh PDF'}
+                </button>
+              </div>
+            </div>
+
+            {/* Report Document */}
+            <div id="report-document">
+
+              {/* Header */}
+              <div className="report-header">
+                <div className="report-brand">
+                  <div className="report-brand-icon">🏪</div>
+                  <div>
+                    <div className="report-brand-name">BERDAGANG</div>
+                    <div className="report-brand-tagline">Sistem Manajemen Toko Modern</div>
+                  </div>
+                </div>
+                <div className="report-meta">
+                  <strong>Laporan Master Produk</strong>
+                  {dateStr}<br/>
+                  Pukul {timeStr} WIB
+                </div>
+              </div>
+
+              {/* Stat Cards */}
+              <p className="report-section-title">
+                <i className="fas fa-chart-bar"></i> Ringkasan Inventori
+              </p>
+              <div className="report-stats-grid">
+                <div className="report-stat-card purple">
+                  <div className="report-stat-icon">📦</div>
+                  <div className="report-stat-label">Total Produk</div>
+                  <div className="report-stat-value">{totalItems} item</div>
+                </div>
+                <div className="report-stat-card green">
+                  <div className="report-stat-icon">🔢</div>
+                  <div className="report-stat-label">Total Stok</div>
+                  <div className="report-stat-value">{totalStock.toLocaleString('id-ID')} unit</div>
+                </div>
+                <div className="report-stat-card blue">
+                  <div className="report-stat-icon">💰</div>
+                  <div className="report-stat-label">Nilai Inventori</div>
+                  <div className="report-stat-value" style={{fontSize:'0.9rem'}}>{fmt(totalInventory)}</div>
+                </div>
+                <div className="report-stat-card orange">
+                  <div className="report-stat-icon">🏷️</div>
+                  <div className="report-stat-label">Rata-rata Harga Jual</div>
+                  <div className="report-stat-value" style={{fontSize:'0.9rem'}}>{fmt(Math.round(avgSell))}</div>
+                </div>
+              </div>
+
+              {/* Product Table */}
+              <div className="report-table-section">
+                <p className="report-section-title">
+                  <i className="fas fa-list"></i> Daftar Produk
+                </p>
+                <table className="report-table">
+                  <thead>
+                    <tr>
+                      <th className="center" style={{width:40}}>No</th>
+                      <th>Nama Produk</th>
+                      <th className="center">Kode</th>
+                      <th className="center">Stok</th>
+                      <th className="right">Harga Modal</th>
+                      <th className="right">Harga Jual</th>
+                      <th className="right">Total Modal</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {products.length === 0 && (
+                      <tr>
+                        <td colSpan="7" style={{textAlign:'center',padding:'20px',color:'#bbb'}}>
+                          Belum ada produk terdaftar
+                        </td>
+                      </tr>
+                    )}
+                    {products.map((p, i) => (
+                      <tr key={p.id}>
+                        <td className="center" style={{color:'#bbb',fontSize:'0.78rem'}}>{i + 1}</td>
+                        <td style={{fontWeight:600,color:'#1a1a2e'}}>{p.name}</td>
+                        <td className="center">
+                          <span className="report-table-badge-code">{p.code || '-'}</span>
+                        </td>
+                        <td className="center">
+                          <span className="report-table-badge-stock">{p.stock || 0}</span>
+                        </td>
+                        <td className="right">{fmt(p.price)}</td>
+                        <td className="right">{fmt(p.sell_price)}</td>
+                        <td className="right">{fmt((p.price || 0) * (p.stock || 0))}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot className="report-table-tfoot">
+                    <tr>
+                      <td colSpan="3" style={{letterSpacing:1}}>TOTAL</td>
+                      <td className="center" style={{color:'#90ee90'}}>{totalStock}</td>
+                      <td className="right">—</td>
+                      <td className="right">—</td>
+                      <td className="right" style={{color:'#90ee90'}}>{fmt(totalInventory)}</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+
+              {/* Stock Movement Summary */}
+              <div className="report-table-section">
+                <p className="report-section-title">
+                  <i className="fas fa-exchange-alt"></i> Ringkasan Pergerakan Stok
+                </p>
+                <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:14}}>
+                  <div style={{background:'linear-gradient(135deg,#e8f9f1,#c9f3e0)',borderRadius:12,padding:'18px 20px',display:'flex',alignItems:'center',gap:14}}>
+                    <span style={{fontSize:'2rem'}}>📥</span>
+                    <div>
+                      <div style={{fontSize:'0.75rem',fontWeight:600,color:'#1a6e45',textTransform:'uppercase',letterSpacing:'0.5px'}}>Total Stok Masuk</div>
+                      <div style={{fontSize:'1.4rem',fontWeight:800,color:'#1a6e45'}}>{totalMasuk.toLocaleString('id-ID')} unit</div>
+                      <div style={{fontSize:'0.75rem',color:'#2d9e6b'}}>{stockMovements.filter(m => m.type === 'masuk').length} transaksi</div>
+                    </div>
+                  </div>
+                  <div style={{background:'linear-gradient(135deg,#fde8e8,#fcc)',borderRadius:12,padding:'18px 20px',display:'flex',alignItems:'center',gap:14}}>
+                    <span style={{fontSize:'2rem'}}>📤</span>
+                    <div>
+                      <div style={{fontSize:'0.75rem',fontWeight:600,color:'#c62828',textTransform:'uppercase',letterSpacing:'0.5px'}}>Total Stok Keluar</div>
+                      <div style={{fontSize:'1.4rem',fontWeight:800,color:'#c62828'}}>{totalKeluar.toLocaleString('id-ID')} unit</div>
+                      <div style={{fontSize:'0.75rem',color:'#e53935'}}>{stockMovements.filter(m => m.type === 'keluar').length} transaksi</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Footer */}
+              <div className="report-footer">
+                <div className="report-footer-note">
+                  Laporan ini dibuat secara otomatis oleh sistem <strong>BERDAGANG</strong>.<br/>
+                  Dicetak pada: {dateStr}, {timeStr} WIB.<br/>
+                  Data bersumber dari database produk yang terdaftarkan.
+                </div>
+                <div className="report-footer-sig">
+                  <div className="report-footer-sig-line"></div>
+                  Diperiksa oleh
+                </div>
+              </div>
+
+            </div>{/* end #report-document */}
+          </div>
+        </div>
+      );
+    }
+
+
+    /* ================= MODAL EDIT STOK ================= */
+
+    function StokEditModal({ movement, onClose, onSave }) {
+      const [form, setForm] = useState({ qty: String(movement.qty), notes: movement.notes || '' });
+      const [loading, setLoading] = useState(false);
+
+      function handleChange(e) {
+        setForm({ ...form, [e.target.name]: e.target.value });
+      }
+
+      async function handleSubmit(e) {
+        e.preventDefault();
+        if (!form.qty || Number(form.qty) < 1) return;
+        setLoading(true);
+        await onSave({ id: movement.id, oldQty: movement.qty, newQty: Number(form.qty), notes: form.notes, type: movement.type, product_id: movement.product_id });
+        setLoading(false);
+      }
+
+      const isMasuk = movement.type === 'masuk';
+
+      return (
+        <div className="modal-overlay" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+          <div className="modal-box">
+            <p className="modal-title">
+              <i className="fas fa-edit" style={{ color: '#6c63ff', marginRight: 8 }}></i>
+              Edit Stok
+            </p>
+            <form className="modal-form" onSubmit={handleSubmit}>
+
+              <div className="form-group">
+                <label>Produk</label>
+                <div className="modal-info-box"><strong>{movement.product_name}</strong></div>
+              </div>
+
+              <div className="form-group">
+                <label>Tipe</label>
+                <div className="modal-info-box">
+                  <span className={isMasuk ? 'modal-info-badge-masuk' : 'modal-info-badge-keluar'}>
+                    {isMasuk ? '↓ Stok Masuk' : '↑ Stok Keluar'}
+                  </span>
+                </div>
+              </div>
+
+              <div className="form-group">
+                <label>Qty *</label>
+                <input type="number" name="qty" placeholder="0" min="1"
+                  value={form.qty} onChange={handleChange} required autoFocus />
+              </div>
+
+              <div className="form-group">
+                <label>Catatan</label>
+                <input type="text" name="notes" placeholder="Opsional" value={form.notes} onChange={handleChange} />
+              </div>
+
+              <div className="modal-actions">
+                <button type="button" className="btn-cancel" onClick={onClose}>Batal</button>
+                <button type="submit" className="btn-save" disabled={loading}>
+                  {loading ? 'Menyimpan...' : 'Simpan Perubahan'}
+                </button>
+              </div>
+
+            </form>
+          </div>
+        </div>
+      );
+    }
+
+
+    /* ================= KONFIRMASI HAPUS STOK ================= */
+
+    function KonfirmasiHapusStok({ movement, onCancel, onConfirm, loading }) {
+      const isMasuk = movement.type === 'masuk';
+      return (
+        <div className="modal-overlay" onClick={(e) => { if (e.target === e.currentTarget) onCancel(); }}>
+          <div className="confirm-box">
+            <h3>Hapus Riwayat Stok?</h3>
+            <p>
+              Transaksi <strong>{isMasuk ? 'stok masuk' : 'stok keluar'}</strong> sebesar{' '}
+              <strong>{movement.qty}</strong> unit untuk produk{' '}
+              <strong>{movement.product_name}</strong> akan dihapus dan stok produk akan dikembalikan.
+            </p>
+            <div className="confirm-actions">
+              <button className="btn-cancel" onClick={onCancel}>Batal</button>
+              <button className="btn-confirm-del" onClick={onConfirm} disabled={loading}>
+                {loading ? 'Menghapus...' : 'Ya, Hapus'}
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+
+    /* ================= PRODUK PAGE ================= */
+    function Produk() {
+
+      const [products, setProducts] = useState([]);
+      const [stockMovements, setStockMovements] = useState([]);
+      const [sidebarExpanded, setSidebarExpanded] = useState(false);
+      const [activeTab, setActiveTab] = useState("master");
+      const [searchText, setSearchText] = useState("");
+      const [filterProduk, setFilterProduk] = useState('');
+      const [filterOleh, setFilterOleh] = useState('');
+      const [filterSumber, setFilterSumber] = useState('');
+      const [filterTanggal, setFilterTanggal] = useState('');
+      // Filter khusus stok keluar
+      const [filterProdukKeluar, setFilterProdukKeluar] = useState('');
+      const [filterSumberKeluar, setFilterSumberKeluar] = useState('');
+      const [filterTanggalKeluar, setFilterTanggalKeluar] = useState('');
+      const [showModal, setShowModal] = useState(false);
+      const [showStokModal, setShowStokModal] = useState(false);
+      const [editTarget, setEditTarget] = useState(null);       // produk yg sedang diedit
+      const [deleteTarget, setDeleteTarget] = useState(null);   // produk yg akan dihapus
+      const [delLoading, setDelLoading] = useState(false);
+
+      // Stok movement CRUD state
+      const [editStokTarget, setEditStokTarget] = useState(null);       // movement yg sedang diedit
+      const [deleteStokTarget, setDeleteStokTarget] = useState(null);   // movement yg akan dihapus
+      const [delStokLoading, setDelStokLoading] = useState(false);
+
+      // Report state
+      const [showReport, setShowReport] = useState(false);
+
+      // Logged-in user display name (for stocked_by)
+      const [currentUserName, setCurrentUserName] = useState('');
+
+      useEffect(() => {
+        loadProducts();
+        loadStockMovements();
+        // Get current user's full email
+        supabase.auth.getUser().then(({ data }) => {
+          if (data && data.user) {
+            setCurrentUserName(data.user.email || data.user.user_metadata?.full_name || 'Tidak diketahui');
+          }
+        });
+      }, []);
+
+
+      /* LOAD PRODUK */
+
+      async function loadProducts() {
+        const { data, error } = await supabase
+          .from('products').select('*').order('created_at', { ascending: false });
+        if (error) { console.error(error); return; }
+        setProducts(data || []);
+      }
+
+      async function loadStockMovements() {
+        const { data, error } = await supabase
+          .from('stock_movements').select('*').order('created_at', { ascending: false });
+        if (error) { console.error(error); return; }
+        setStockMovements(data || []);
+      }
+
+
+      /* TAMBAH PRODUK */
+      async function handleSaveProduct({ name, code, qty, price, sell, image_url }) {
+        const modal = qty * price;
+        const { data: newProduct, error } = await supabase.from('products')
+          .insert([{ name, code, stock: qty, price, sell_price: sell, modal, image_url: image_url || null }])
+          .select()
+          .single();
+        if (error) {
+          console.error('[handleSaveProduct] Gagal menyimpan produk:', error);
+          return;
+        }
+
+        if (qty > 0 && newProduct?.id) {
+          await supabase.from('stock_movements').insert([{
+            product_id:   newProduct.id,
+            product_name: newProduct.name,
+            type:         'masuk',
+            qty,
+            notes:        'Penambahan stok awal dari Master Produk',
+            stoked_by:    currentUserName || 'System (Master Produk)'
+          }]);
+        }
+
+        setShowModal(false);
+        loadProducts();
+        loadStockMovements();
+      }
+
+      /* EDIT PRODUK */
+      async function handleUpdateProduct({ name, code, qty, price, sell, image_url }) {
+        const modal = qty * price;
+        const oldStock = editTarget?.stock || 0;
+        const stockDelta = qty - oldStock;
+
+        await supabase.from('products').update({ name, code, stock: qty, price, sell_price: sell, modal, image_url: image_url || null }).eq('id', editTarget.id);
+
+        if (stockDelta !== 0) {
+          await supabase.from('stock_movements').insert([{
+            product_id:   editTarget.id,
+            product_name: name,
+            type:         stockDelta > 0 ? 'masuk' : 'keluar',
+            qty:          Math.abs(stockDelta),
+            notes:        stockDelta > 0
+              ? 'Penyesuaian stok Master Produk - penambahan'
+              : 'Penyesuaian stok Master Produk - pengurangan',
+            stoked_by:    currentUserName || 'System (Master Produk)'
+          }]);
+        }
+
+        setEditTarget(null);
+        loadProducts();
+        loadStockMovements();
+      }
+
+      /* HAPUS PRODUK */
+      async function handleDeleteProduct() {
+        setDelLoading(true);
+        const pid = deleteTarget.id;
+        // 1. Hapus transaction_items terkait produk ini (dari kasir)
+        await supabase.from('transaction_items').delete().eq('product_id', pid);
+        // 2. Hapus riwayat stok
+        await supabase.from('stock_movements').delete().eq('product_id', pid);
+        // 3. Baru hapus produk
+        const { error } = await supabase.from('products').delete().eq('id', pid);
+        if (error) {
+          alert('Gagal menghapus produk: ' + error.message);
+        }
+        setDelLoading(false);
+        setDeleteTarget(null);
+        loadProducts();
+        loadStockMovements();
+      }
+
+      /* EDIT STOK MOVEMENT */
+      async function handleUpdateStok({ id, oldQty, newQty, notes, type, product_id }) {
+        // Hitung selisih dan update stok produk
+        const produk = products.find(p => p.id === product_id);
+        if (!produk) return;
+
+        // Reversi stok lama lalu terapkan stok baru
+        const stockAfterRevert = type === 'masuk'
+          ? (produk.stock || 0) - oldQty
+          : (produk.stock || 0) + oldQty;
+        const stockFinal = type === 'masuk'
+          ? stockAfterRevert + newQty
+          : Math.max(0, stockAfterRevert - newQty);
+
+        await supabase.from('stock_movements').update({ qty: newQty, notes: notes || null }).eq('id', id);
+        await supabase.from('products').update({ stock: stockFinal }).eq('id', product_id);
+
+        setEditStokTarget(null);
+        loadProducts();
+        loadStockMovements();
+      }
+
+      /* HAPUS STOK MOVEMENT */
+      async function handleDeleteStok() {
+        if (!deleteStokTarget) return;
+        setDelStokLoading(true);
+
+        const produk = products.find(p => p.id === deleteStokTarget.product_id);
+        if (produk) {
+          // Reversi efek movement ke stok produk
+          const revertedStock = deleteStokTarget.type === 'masuk'
+            ? (produk.stock || 0) - deleteStokTarget.qty
+            : (produk.stock || 0) + deleteStokTarget.qty;
+          await supabase.from('products').update({ stock: Math.max(0, revertedStock) }).eq('id', produk.id);
+        }
+
+        await supabase.from('stock_movements').delete().eq('id', deleteStokTarget.id);
+
+        setDelStokLoading(false);
+        setDeleteStokTarget(null);
+        loadProducts();
+        loadStockMovements();
+      }
+
+      /* INPUT STOK MASUK / KELUAR */
+      async function handleInputStok({ product_id, qty, notes, type }) {
+        // Cari produk
+        const produk = products.find(p => p.id === product_id);
+        if (!produk) return;
+
+        // Ambil email dari session lokal (lebih cepat & reliable)
+        const { data: sessionData } = await supabase.auth.getSession();
+        const userEmail = sessionData?.session?.user?.email || 'Tidak diketahui';
+        console.log('[DEBUG] Email user yang akan disimpan:', userEmail);
+
+        // Hitung stok baru
+        const newStock = type === 'masuk'
+          ? (produk.stock || 0) + qty
+          : Math.max(0, (produk.stock || 0) - qty);
+
+        // Update stok di tabel products
+        const { error: stockErr } = await supabase.from('products').update({ stock: newStock }).eq('id', product_id);
+        if (stockErr) {
+          console.error('[handleInputStok] Gagal update stok produk:', stockErr);
+          alert('Gagal update stok: ' + stockErr.message);
+          return;
+        }
+
+        // Insert riwayat ke stock_movements dengan email user
+        const { error: insertErr } = await supabase.from('stock_movements').insert([{
+          product_id,
+          product_name: produk.name,
+          type,
+          qty,
+          notes: notes || null,
+          stoked_by: userEmail
+        }]);
+
+        if (insertErr) {
+          console.error('[handleInputStok] Insert riwayat gagal:', insertErr.message);
+          alert('Gagal menyimpan riwayat stok: ' + insertErr.message);
+        }
+
+        setShowStokModal(false);
+        loadProducts();
+        loadStockMovements();
+      }
+
+      /* HITUNG TOTAL INVENTORY */
+
+      const totalInventory = products.reduce(
+        (total, p) => total + (p.price * p.stock),
+        0
+      );
+
+      const formatStockDate = (createdAt) => {
+        if (!createdAt) return '-';
+        return new Date(createdAt).toLocaleDateString('id-ID', {
+          day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
+        });
+      };
+
+      const formatStockDateValue = (createdAt) => {
+        if (!createdAt) return '';
+        return new Date(createdAt).toLocaleDateString('id-ID', {
+          day: '2-digit', month: 'short', year: 'numeric'
+        });
+      };
+
+      const productOptions = [...new Set(stockMovements.map(m => m.product_name).filter(Boolean))];
+      const masukProductOptions = [...new Set(stockMovements.filter(m => m.type === 'masuk').map(m => m.product_name).filter(Boolean))];
+      const masukOlehOptions = [...new Set(stockMovements.filter(m => m.type === 'masuk').map(m => m.stoked_by).filter(Boolean))];
+      const dateOptions = [...new Set(stockMovements.map(m => formatStockDateValue(m.created_at)).filter(Boolean))];
+      const masukDateOptions = [...new Set(stockMovements.filter(m => m.type === 'masuk').map(m => formatStockDateValue(m.created_at)).filter(Boolean))];
+      const keluarDateOptions = [...new Set(stockMovements.filter(m => m.type === 'keluar').map(m => formatStockDateValue(m.created_at)).filter(Boolean))];
+      const keluarProductOptions = [...new Set(stockMovements.filter(m => m.type === 'keluar').map(m => m.product_name).filter(Boolean))];
+      const keluarSumberOptions = ['whatsapp', 'telegram', 'kasir'];
+
+      const matchesStokFilter = (m, index, sourceLabel) => {
+        const product = String(m.product_name || '').toLowerCase();
+        const oleh = String(m.stoked_by || '').toLowerCase();
+        const source = String(sourceLabel || m.stoked_by || '').toLowerCase();
+        const date = formatStockDateValue(m.created_at).toLowerCase();
+
+        return (
+          product.includes(filterProduk.toLowerCase()) &&
+          oleh.includes(filterOleh.toLowerCase()) &&
+          source.includes(filterSumber.toLowerCase()) &&
+          date.includes(filterTanggal.toLowerCase())
+        );
+      };
+
+      const filteredMasuk = stockMovements
+        .filter(m => m.type === 'masuk')
+        .filter((m, i) => matchesStokFilter(m, i, m.stoked_by || ''));
+
+      const filteredKeluar = stockMovements
+        .filter(m => m.type === 'keluar')
+        .filter((m) => {
+          const sourceRaw = (m.stoked_by || '').toLowerCase();
+          const sourceLabel = sourceRaw.includes('whatsapp') ? 'whatsapp'
+            : sourceRaw.includes('telegram') ? 'telegram'
+            : 'kasir';
+          const produk = String(m.product_name || '').toLowerCase();
+          const date = formatStockDateValue(m.created_at).toLowerCase();
+          return (
+            produk.includes(filterProdukKeluar.toLowerCase()) &&
+            sourceLabel.includes(filterSumberKeluar.toLowerCase()) &&
+            date.includes(filterTanggalKeluar.toLowerCase())
+          );
+        });
+
+      return (
+        <React.Fragment>
+          <div className="dashboard-container">
+
+
+            <Sidebar
+              isExpanded={sidebarExpanded}
+              onMouseEnter={() => setSidebarExpanded(true)}
+              onMouseLeave={() => setSidebarExpanded(false)}
+            />
+
+
+            <main className="main-content">
+
+
+              <TopHeader
+                onMenuToggle={() => setSidebarExpanded(!sidebarExpanded)}
+              />
+
+
+              <div className="dashboard-content">
+
+
+                <div className="tabs-navigation">
+
+                  <div className="tabs-left">
+
+                    <button
+                      className={`tab-item ${activeTab === "master" ? "active" : ""}`}
+                      onClick={() => setActiveTab("master")}
+                    >
+                      <i className="fas fa-lock"></i>
+                      Master Produk
+                    </button>
+
+                    <button
+                      className={`tab-item ${activeTab === "stok" ? "active" : ""}`}
+                      onClick={() => setActiveTab("stok")}
+                    >
+                      <i className="fas fa-boxes"></i>
+                      Stok Masuk/Keluar
+                    </button>
+
+                  </div>
+
+                </div>
+
+
+                <div className="stats-section">
+
+                  <StatCard
+                    label="Total inventory"
+                    value={"Rp " + totalInventory.toLocaleString('id-ID')}
+                  />
+
+                  <StatCard
+                    label="Total Barang"
+                    value={products.length}
+                  />
+
+                  <StatCard
+                    label="Total SKU"
+                    value={products.length}
+                  />
+
+                </div>
+
+
+                <div className="search-section">
+
+                  <div className="search-container">
+
+                    <input
+                      type="text"
+                      className="search-input"
+                      placeholder="Cari nama produk"
+                      value={searchText}
+                      onChange={(e) => setSearchText(e.target.value)}
+                    />
+
+                    <button className="search-btn">
+                      <i className="fas fa-search"></i>
+                    </button>
+
+                  </div>
+
+                </div>
+
+
+                <div className="empty-state-container">
+
+                  {activeTab === "master" && (
+
+                    <div>
+                      <div className="table-header-bar">
+                        <span style={{ fontSize: '0.9rem', color: '#666' }}>
+                          {products.length} produk terdaftar
+                        </span>
+                        <div style={{ display: 'flex', gap: 8 }}>
+                          <button className="btn-report" onClick={() => setShowReport(true)}>
+                            <i className="fas fa-file-pdf"></i> Laporan
+                          </button>
+                          <button className="btn-add-produk" onClick={() => setShowModal(true)}>
+                            <i className="fas fa-plus"></i> Tambah Produk
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="product-table-wrapper">
+                        <table className="product-table">
+                          <thead>
+                            <tr>
+                              <th>No</th>
+                              <th style={{ width: 60 }}>Gambar</th>
+                              <th>Nama Barang</th>
+                              <th>Kode</th>
+                              <th>Stok</th>
+                              <th>Harga Modal</th>
+                              <th>Harga Jual</th>
+                              <th>Total Modal</th>
+                              <th style={{ textAlign: 'center' }}>Aksi</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {products
+                              .filter(p => p.name.toLowerCase().includes(searchText.toLowerCase()))
+                              .map((p, i) => (
+                                <tr key={p.id}>
+                                  <td className="td-no">{i + 1}</td>
+                                  <td className="td-img">
+                                    {p.image_url
+                                      ? <img src={p.image_url} className="product-img-thumb" alt={p.name} />
+                                      : <span className="product-img-no">🖼️</span>
+                                    }
+                                  </td>
+                                  <td className="td-name">{p.name}</td>
+                                  <td><span className="td-code">{p.code || '-'}</span></td>
+                                  <td className="td-stock">{p.stock}</td>
+                                  <td className="td-currency">Rp {(p.price || 0).toLocaleString('id-ID')}</td>
+                                  <td className="td-currency">Rp {(p.sell_price || 0).toLocaleString('id-ID')}</td>
+                                  <td className="td-currency">Rp {((p.price || 0) * (p.stock || 0)).toLocaleString('id-ID')}</td>
+                                  <td>
+                                    <div className="action-cell">
+                                      <button className="btn-action btn-edit" onClick={() => setEditTarget(p)}>
+                                        <i className="fas fa-edit"></i> Edit
+                                      </button>
+                                      <button className="btn-action btn-delete" onClick={() => setDeleteTarget(p)}>
+                                        <i className="fas fa-trash"></i> Hapus
+                                      </button>
+                                    </div>
+                                  </td>
+                                </tr>
+                              ))
+                            }
+                            {products.filter(p => p.name.toLowerCase().includes(searchText.toLowerCase())).length === 0 && (
+                              <tr>
+                                <td colSpan="9" className="empty-table">Belum ada produk. Klik "Tambah Produk" untuk memulai.</td>
+                              </tr>
+                            )}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+
+                  )}
+
+                  {activeTab === "stok" && (
+
+                    <div className="stok-page">
+
+                      {/* Judul section */}
+                      <div style={{ marginBottom: 4 }}>
+                        <h2 style={{
+                          margin: 0,
+                          fontSize: '1.25rem',
+                          fontWeight: 700,
+                          color: '#1a1a2e',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 10
+                        }}>
+                          <i className="fas fa-exchange-alt" style={{ color: '#6c63ff', fontSize: '1rem' }}></i>
+                          Stok Masuk / Keluar
+                        </h2>
+                        <p style={{ margin: '4px 0 0', fontSize: '0.85rem', color: '#999' }}>Riwayat pergerakan stok produk</p>
+                      </div>
+
+                      {/* Bar tombol input */}
+                      <div className="stok-form-bar" style={{ marginTop: 0 }}>
+                        <span></span>
+                        <button className="btn-input-stok" onClick={() => setShowStokModal(true)}>
+                          <i className="fas fa-plus"></i> Input Stok
+                        </button>
+                      </div>
+
+                      {/* Dua tabel berdampingan */}
+                      <div className="stok-tables-row">
+
+                        {/* Tabel Stok Masuk */}
+                        <div className="stok-panel">
+                          <div className="stok-panel-header masuk">
+                            <i className="fas fa-arrow-circle-down"></i>
+                            Stok Masuk
+                            <span style={{ marginLeft: 'auto', fontSize: '0.82rem', fontWeight: 400 }}>
+                              {stockMovements.filter(m => m.type === 'masuk').length} transaksi
+                            </span>
+                          </div>
+                          <div style={{ overflowX: 'auto' }}>
+                            <table className="stok-table">
+                              <thead>
+                                <tr>
+                                  <th>No</th>
+                                  <th>
+                                    <FilterHeader label="Produk" value={filterProduk} onChange={setFilterProduk} options={masukProductOptions} isActive={!!filterProduk} />
+                                  </th>
+                                  <th>Qty</th>
+                                  <th>
+                                    <FilterHeader label="Oleh" value={filterOleh} onChange={setFilterOleh} options={masukOlehOptions} isActive={!!filterOleh} />
+                                  </th>
+                                  <th>Catatan</th>
+                                  <th>
+                                    <FilterHeader label="Tanggal" value={filterTanggal} onChange={setFilterTanggal} options={masukDateOptions} isActive={!!filterTanggal} />
+                                  </th>
+                                  <th style={{ textAlign: 'center' }}>Aksi</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {filteredMasuk.length === 0 && (
+                                  <tr><td colSpan="7" className="stok-empty">Belum ada stok masuk</td></tr>
+                                )}
+                                {filteredMasuk.map((m, i) => (
+                                    <tr key={m.id}>
+                                      <td style={{ color: '#bbb', fontSize: '0.78rem', textAlign: 'center' }}>{i + 1}</td>
+                                      <td style={{ fontWeight: 600, color: '#1a1a2e' }}>{m.product_name}</td>
+                                      <td className="td-qty-masuk">+{m.qty}</td>
+                                      <td>
+                                        {m.stoked_by
+                                          ? <span style={{background:'#e8f0ff',color:'#3b4fce',borderRadius:5,padding:'2px 8px',fontSize:'0.75rem',fontWeight:600,display:'inline-flex',alignItems:'center',gap:4}}>
+                                              <i className="fas fa-user"></i> {m.stoked_by}
+                                            </span>
+                                          : <span style={{color:'#ccc',fontSize:'0.75rem'}}>—</span>
+                                        }
+                                      </td>
+                                      <td style={{ color: '#888', fontSize: '0.82rem' }}>{m.notes || '-'}</td>
+                                      <td className="td-date">{new Date(m.created_at).toLocaleDateString('id-ID', { day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' })}</td>
+                                    </tr>
+                                  ))
+                                }
+                              </tbody>
+                            </table>
+                          </div>
+                        </div>
+
+                        <div className="stok-panel">
+                          <div className="stok-panel-header keluar">
+                            <i className="fas fa-arrow-circle-up"></i>
+                            Stok Keluar
+                            <span style={{ marginLeft: 'auto', fontSize: '0.82rem', fontWeight: 400 }}>
+                              {stockMovements.filter(m => m.type === 'keluar').length} transaksi
+                            </span>
+                          </div>
+                          <div style={{ overflowX: 'auto' }}>
+                            <table className="stok-table">
+                              <thead>
+                                <tr>
+                                  <th>No</th>
+                                  <th>
+                                    <FilterHeader label="Produk" value={filterProdukKeluar} onChange={setFilterProdukKeluar} options={keluarProductOptions} isActive={!!filterProdukKeluar} />
+                                  </th>
+                                  <th>Qty</th>
+                                  <th>
+                                    <FilterHeader label="Sumber" value={filterSumberKeluar} onChange={setFilterSumberKeluar} options={keluarSumberOptions} isActive={!!filterSumberKeluar} />
+                                  </th>
+                                  <th>Catatan</th>
+                                  <th>
+                                    <FilterHeader label="Tanggal" value={filterTanggalKeluar} onChange={setFilterTanggalKeluar} options={keluarDateOptions} isActive={!!filterTanggalKeluar} />
+                                  </th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {filteredKeluar.length === 0 && (
+                                  <tr><td colSpan="6" className="stok-empty">Belum ada stok keluar</td></tr>
+                                )}
+                                {filteredKeluar.map((m, i) => {
+                                    const sourceRaw = (m.stoked_by || '').toLowerCase();
+                                    const isWhatsapp = sourceRaw.includes('whatsapp');
+                                    const isTelegram = sourceRaw.includes('telegram');
+                                    return (
+                                      <tr key={m.id}>
+                                        <td style={{ color: '#bbb', fontSize: '0.78rem', textAlign: 'center' }}>{i + 1}</td>
+                                        <td style={{ fontWeight: 600, color: '#1a1a2e' }}>{m.product_name}</td>
+                                        <td className="td-qty-keluar">-{m.qty}</td>
+                                        {/* sumber: whatsapp / telegram / kasir */}
+                                        <td>
+                                          {isWhatsapp ? (
+                                            <span style={{background:'#e8f4fd',color:'#1565c0',borderRadius:5,padding:'2px 8px',fontSize:'0.75rem',fontWeight:600}}><i className="fab fa-whatsapp" style={{marginRight:6}}></i>whatsapp</span>
+                                          ) : isTelegram ? (
+                                            <span style={{background:'#e8f4fd',color:'#1565c0',borderRadius:5,padding:'2px 8px',fontSize:'0.75rem',fontWeight:600}}><i className="fab fa-telegram" style={{marginRight:6}}></i>telegram</span>
+                                          ) : (
+                                            <span style={{background:'#fff3cd',color:'#856404',borderRadius:5,padding:'2px 8px',fontSize:'0.75rem',fontWeight:600}}><i className="fas fa-cash-register" style={{marginRight:4}}></i>kasir</span>
+                                          )}
+                                        </td>
+                                        <td style={{ color: '#888', fontSize: '0.82rem' }}>{m.notes || '-'}</td>
+                                        <td className="td-date">{new Date(m.created_at).toLocaleDateString('id-ID', { day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' })}</td>
+                                      </tr>
+                                    );
+                                  })
+                                }
+                              </tbody>
+                            </table>
+                          </div>
+                        </div>
+
+                      </div>
+                    </div>
+
+                  )}
+
+                </div>
+
+
+              </div>
+
+            </main>
+
+          </div>
+
+          {/* Modal Tambah */}
+          {showModal && (
+            <ProdukModal
+              onClose={() => setShowModal(false)}
+              onSave={handleSaveProduct}
+            />
+          )}
+
+          {/* Modal Edit */}
+          {editTarget && (
+            <ProdukModal
+              initialData={editTarget}
+              onClose={() => setEditTarget(null)}
+              onSave={handleUpdateProduct}
+            />
+          )}
+
+          {/* Modal Konfirmasi Hapus */}
+          {deleteTarget && (
+            <KonfirmasiHapus
+              nama={deleteTarget.name}
+              onCancel={() => setDeleteTarget(null)}
+              onConfirm={handleDeleteProduct}
+              loading={delLoading}
+            />
+          )}
+
+          {/* Modal Input Stok */}
+          {showStokModal && (
+            <StokModal
+              products={products}
+              onClose={() => setShowStokModal(false)}
+              onSave={handleInputStok}
+            />
+          )}
+
+          {/* Modal Edit Stok */}
+          {editStokTarget && (
+            <StokEditModal
+              movement={editStokTarget}
+              onClose={() => setEditStokTarget(null)}
+              onSave={handleUpdateStok}
+            />
+          )}
+
+          {/* Modal Konfirmasi Hapus Stok */}
+          {deleteStokTarget && (
+            <KonfirmasiHapusStok
+              movement={deleteStokTarget}
+              onCancel={() => setDeleteStokTarget(null)}
+              onConfirm={handleDeleteStok}
+              loading={delStokLoading}
+            />
+          )}
+
+          {/* Modal Laporan Produk */}
+          {showReport && (
+            <ReportModal
+              products={products}
+              stockMovements={stockMovements}
+              onClose={() => setShowReport(false)}
+            />
+          )}
+
+        </React.Fragment>
+
+      );
+
+    }
+
+
+    /* ================= RENDER ================= */
+
+    const root = ReactDOM.createRoot(
+      document.getElementById("root")
+    );
+
+    root.render(<Produk />);
+
+  </script>
+
+</body>
+
+</html>

@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - BERDAGANG</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="dashboard.css">
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+    const { useState, useEffect, useRef } = React;
+
+    const supabase = window.supabase.createClient(
+        "https://dqaemhwixndczeitfela.supabase.co",
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRxYWVtaHdpeG5kY3plaXRmZWxhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzI4NjM3NjksImV4cCI6MjA4ODQzOTc2OX0.vIVlUFGW8juZa4IWQCGrARqhxCXJ1MpPeUPOjsmjn-c"
+    );
+
+    const fmt = n => 'Rp ' + (n || 0).toLocaleString('id-ID');
+    function platformLabel(val) {
+        if (!val) return 'Online';
+        const v = val.toLowerCase();
+        if (v.includes('whatsapp')) return 'WhatsApp';
+        if (v.includes('telegram')) return 'Telegram';
+        return val;
+    }
+
+    // ─── Sidebar ───────────────────────────────────────────────────────────────
+    function Sidebar({ isExpanded, onMouseEnter, onMouseLeave }) {
+        return (
+            <aside className={`sidebar ${isExpanded ? 'expanded' : 'collapsed'}`}
+                onMouseEnter={onMouseEnter} onMouseLeave={onMouseLeave}>
+                <div className="sidebar-header">
+                    <div className="logo-container"><i className="fas fa-bars"></i></div>
+                    <h2>BERDAGANG</h2>
+                </div>
+                <nav className="sidebar-nav">
+                    <a href="dashboard.html" className="nav-item active" title="Dashboard"><i className="fas fa-th-large"></i><span>Dashboard</span></a>
+                    <a href="pesanan.html"   className="nav-item" title="Pesanan"><i className="fas fa-shopping-bag"></i><span>Pesanan</span></a>
+                    <a href="penjualan.html" className="nav-item" title="Penjualan"><i className="fas fa-shopping-cart"></i><span>Penjualan</span></a>
+                    <a href="produk.html"    className="nav-item" title="Produk"><i className="fas fa-cube"></i><span>Produk</span></a>
+
+                    <a href="kasir.html"     className="nav-item" title="Kasir"><i className="fas fa-cash-register"></i><span>Kasir</span></a>
+                </nav>
+            </aside>
+        );
+    }
+
+    // ─── Top Header ────────────────────────────────────────────────────────────
+    function TopHeader({ onMenuToggle, userName }) {
+        async function handleLogout() {
+            await supabase.auth.signOut();
+            setTimeout(() => window.location.href = 'index.html', 200);
+        }
+        const now = new Date();
+        const dateStr = now.toLocaleDateString('id-ID', { weekday:'long', day:'numeric', month:'long', year:'numeric' });
+        return (
+            <header className="top-header">
+                <div className="header-left">
+                    <button className="menu-toggle" onClick={onMenuToggle}><i className="fas fa-bars"></i></button>
+                    <div className="header-title">
+                        <span className="header-greeting">Selamat datang kembali, <strong>{userName || '...'}</strong> 👋</span>
+                        <span className="header-date">{dateStr}</span>
+                    </div>
+                </div>
+                <div className="header-right">
+                    <a href="kasir.html" className="header-cta-btn"><i className="fas fa-cash-register"></i> Buka Kasir</a>
+                    <div className="user-profile">
+
+                        <div className="user-info">
+                            <p className="user-name">{userName || 'Loading...'}</p>
+                            <button className="logout-btn" onClick={handleLogout}>Logout</button>
+                        </div>
+                    </div>
+                </div>
+            </header>
+        );
+    }
+
+    // ─── KPI Card ──────────────────────────────────────────────────────────────
+    function KpiCard({ icon, iconBg, label, value, sub, subColor, trend }) {
+        return (
+            <div className="kpi-card">
+                <div className="kpi-icon-wrap" style={{ background: iconBg }}>
+                    <i className={icon}></i>
+                </div>
+                <div className="kpi-body">
+                    <p className="kpi-label">{label}</p>
+                    <p className="kpi-value">{value}</p>
+                    {sub && <p className="kpi-sub" style={{ color: subColor || '#888' }}>{sub}</p>}
+                </div>
+                {trend !== undefined && (
+                    <div className={`kpi-trend ${trend >= 0 ? 'up' : 'down'}`}>
+                        <i className={`fas fa-arrow-${trend >= 0 ? 'up' : 'down'}`}></i>
+                        {Math.abs(trend)}%
+                    </div>
+                )}
+            </div>
+        );
+    }
+
+    // ─── 7-Day Chart ───────────────────────────────────────────────────────────
+    function WeeklyChart({ data }) {
+        const chartRef = useRef(null);
+        const chartInstance = useRef(null);
+
+        useEffect(() => {
+            if (!chartRef.current || !data) return;
+            if (chartInstance.current) chartInstance.current.destroy();
+            const ctx = chartRef.current.getContext('2d');
+
+            const gradBlue = ctx.createLinearGradient(0, 0, 0, 220);
+            gradBlue.addColorStop(0, 'rgba(102,126,234,0.4)');
+            gradBlue.addColorStop(1, 'rgba(102,126,234,0.02)');
+
+            chartInstance.current = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: data.labels,
+                    datasets: [{
+                        label: 'Omset',
+                        data: data.omset,
+                        borderColor: '#667eea',
+                        backgroundColor: gradBlue,
+                        borderWidth: 2.5,
+                        fill: true,
+                        tension: 0.45,
+                        pointRadius: 5,
+                        pointHoverRadius: 8,
+                        pointBackgroundColor: '#fff',
+                        pointBorderColor: '#667eea',
+                        pointBorderWidth: 2.5,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: { duration: 1000, easing: 'easeOutQuart' },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: 'rgba(20,30,50,0.9)',
+                            titleColor: '#fff',
+                            bodyColor: '#ccd6f6',
+                            padding: 12,
+                            cornerRadius: 10,
+                            callbacks: {
+                                label: ctx => '  Omset: Rp ' + Number(ctx.parsed.y).toLocaleString('id-ID')
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: 'rgba(0,0,0,0.05)' },
+                            ticks: {
+                                callback: v => {
+                                    if (v >= 1000000) return 'Rp ' + (v/1000000).toFixed(1) + 'jt';
+                                    if (v >= 1000) return 'Rp ' + (v/1000).toFixed(0) + 'rb';
+                                    return 'Rp ' + v;
+                                },
+                                font: { size: 11 }, color: '#999'
+                            }
+                        },
+                        x: {
+                            grid: { display: false },
+                            ticks: { font: { size: 11 }, color: '#999' }
+                        }
+                    }
+                }
+            });
+            return () => { if (chartInstance.current) chartInstance.current.destroy(); };
+        }, [data]);
+
+        return (
+            <div className="chart-card">
+                <div className="chart-card-header">
+                    <div>
+                        <h3>Omset 7 Hari Terakhir</h3>
+                        <p>Tren penjualan kasir per hari</p>
+                    </div>
+                    <a href="penjualan.html" className="chart-see-all">Lihat Laporan <i className="fas fa-arrow-right"></i></a>
+                </div>
+                <div style={{ height: '220px', position: 'relative' }}>
+                    <canvas ref={chartRef}></canvas>
+                </div>
+            </div>
+        );
+    }
+
+    // ─── Recent Transactions ───────────────────────────────────────────────────
+    function RecentTransactions({ transactions }) {
+        function formatTime(str) {
+            if (!str) return '-';
+            const d = new Date(str);
+            return d.toLocaleDateString('id-ID', { day:'2-digit', month:'short' }) + ' ' +
+                   d.toLocaleTimeString('id-ID', { hour:'2-digit', minute:'2-digit' });
+        }
+        return (
+            <div className="panel-card">
+                <div className="panel-header">
+                    <div className="panel-title"><i className="fas fa-receipt"></i> Transaksi Terbaru</div>
+                    <a href="penjualan.html" className="panel-see-all">Lihat Semua</a>
+                </div>
+                <div className="panel-body">
+                    {transactions.length === 0 ? (
+                        <div className="panel-empty"><i className="fas fa-inbox"></i><p>Belum ada transaksi</p></div>
+                    ) : transactions.map(t => {
+                        const isOnline = t._tipe === 'Online';
+                        const isPaid   = t.status === 'paid' || t.status === 'selesai';
+                        return (
+                            <div className="txn-row" key={t.id}>
+                                <div className="txn-icon" style={{background: isOnline ? '#e8f0fe' : '#f0f0ff'}}>
+                                    <i className={isOnline ? 'fab fa-whatsapp' : 'fas fa-shopping-bag'}
+                                       style={{color: isOnline ? '#25d366' : '#667eea'}}></i>
+                                </div>
+                                <div className="txn-body">
+                                    <p className="txn-ref" style={{fontSize:'11px'}}>{
+                                        t.no_ref?.length > 20
+                                            ? t.no_ref.substring(0,20) + '…'
+                                            : (t.no_ref || '#' + t.id)
+                                    }</p>
+                                    <p className="txn-meta">
+                                        <span style={{
+                                            background: isOnline ? '#e8f9f1' : '#f0f0ff',
+                                            color: isOnline ? '#2d9e6b' : '#667eea',
+                                            padding:'1px 5px',borderRadius:'4px',fontSize:'10px',fontWeight:700,marginRight:'4px'
+                                        }}>{isOnline ? '🌐 Online' : '🏪 Kasir'}</span>
+                                        {t.sumber} · {formatTime(t.created_at)}
+                                    </p>
+                                </div>
+                                <div className="txn-right">
+                                    <p className="txn-amount">{fmt(t.total)}</p>
+                                    <span className={`txn-badge ${isPaid ? 'badge-ok' : 'badge-bad'}`}>
+                                        {isOnline ? (t.status === 'paid' ? 'paid' : 'pending') : t.status}
+                                    </span>
+                                </div>
+                            </div>
+                        );
+                    })}
+                </div>
+            </div>
+        );
+    }
+
+    // ─── Low Stock Panel ───────────────────────────────────────────────────────
+    function LowStockPanel({ products }) {
+        function stockColor(stock) {
+            if (stock === 0) return '#e53935';
+            if (stock <= 3) return '#fb8c00';
+            return '#f9a825';
+        }
+        return (
+            <div className="panel-card">
+                <div className="panel-header">
+                    <div className="panel-title"><i className="fas fa-exclamation-triangle" style={{color:'#fb8c00'}}></i> Stok Menipis</div>
+                    <a href="produk.html" className="panel-see-all">Kelola Produk</a>
+                </div>
+                <div className="panel-body">
+                    {products.length === 0 ? (
+                        <div className="panel-empty"><i className="fas fa-check-circle" style={{color:'#4caf50'}}></i><p>Semua stok aman ✓</p></div>
+                    ) : products.map(p => (
+                        <div className="stock-row" key={p.id}>
+                            <div className="stock-icon">
+                                {p.image_url
+                                    ? <img src={p.image_url} alt={p.name} />
+                                    : <i className="fas fa-cube"></i>
+                                }
+                            </div>
+                            <div className="stock-body">
+                                <p className="stock-name">{p.name}</p>
+                                <p className="stock-code">{p.code || 'Tanpa Kode'}</p>
+                            </div>
+                            <div className="stock-qty" style={{ color: stockColor(p.stock) }}>
+                                {p.stock} unit
+                                {p.stock === 0 && <span className="stock-badge-habis">Habis</span>}
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            </div>
+        );
+    }
+
+
+    // ─── Main Dashboard ────────────────────────────────────────────────────────
+    function Dashboard() {
+        const [sidebarExpanded, setSidebarExpanded] = useState(false);
+        const [userName, setUserName] = useState('');
+        const [loading, setLoading] = useState(true);
+
+        // KPI state
+        const [omsetHariIni, setOmsetHariIni] = useState(0);
+        const [trxHariIni, setTrxHariIni] = useState(0);
+        const [totalProduk, setTotalProduk] = useState(0);
+        const [stokMenipis, setStokMenipis] = useState(0);
+        const [omsetKemarin, setOmsetKemarin] = useState(0);
+
+        // List state
+        const [recentTrx, setRecentTrx]         = useState([]);
+        const [lowStockProducts, setLowStockProducts] = useState([]);
+        const [chartData, setChartData]           = useState(null);
+        const [unpaidOrders, setUnpaidOrders]     = useState([]);
+        const [doneNoResi, setDoneNoResi]         = useState([]);
+
+        useEffect(() => {
+            supabase.auth.getUser().then(({ data }) => {
+                if (data && data.user) setUserName(data.user.user_metadata?.full_name || data.user.email.split('@')[0]);
+                else window.location.href = 'index.html';
+            });
+            loadDashboard();
+        }, []);
+
+        async function loadDashboard() {
+            setLoading(true);
+            const today = new Date();
+            const todayStr = today.toISOString().slice(0, 10);
+
+            const yesterday = new Date(today);
+            yesterday.setDate(today.getDate() - 1);
+            const yesterdayStr = yesterday.toISOString().slice(0, 10);
+
+            // Fetch transactions (offline)
+            const { data: allTrx } = await supabase
+                .from('transactions')
+                .select('id, no_ref, kasir_name, total_amount, status, created_at, payment_method')
+                .order('created_at', { ascending: false });
+            const trxArr = allTrx || [];
+
+            // Fetch orders (online) — kolom sesuai DB aktual
+            const { data: ordersData } = await supabase
+                .from('orders')
+                .select('id, order_code, platform, nama, total_bayar, status_pembayaran, status_pesanan, no_resi, created_at')
+                .order('created_at', { ascending: false });
+            const ordersArr = ordersData || [];
+            // status_pembayaran = 'paid' (bukan 'done')
+            const doneOrders = ordersArr.filter(o => o.status_pembayaran === 'paid');
+
+            // KPI: Omset Hari Ini = offline selesai + online paid (hari ini)
+            const todayTrx    = trxArr.filter(t => t.created_at && t.created_at.startsWith(todayStr) && t.status === 'selesai');
+            const todayOnline = doneOrders.filter(o => o.created_at && o.created_at.startsWith(todayStr));
+            const omsetOffline = todayTrx.reduce((s, t) => s + (t.total_amount || 0), 0);
+            const omsetOnline  = todayOnline.reduce((s, o) => s + (Number(o.total_bayar) || 0), 0);
+            setOmsetHariIni(omsetOffline + omsetOnline);
+            setTrxHariIni(todayTrx.length + todayOnline.length);
+
+            // KPI: Omset Kemarin (offline + online)
+            const yesterdayTrx    = trxArr.filter(t => t.created_at && t.created_at.startsWith(yesterdayStr) && t.status === 'selesai');
+            const yesterdayOnline = doneOrders.filter(o => o.created_at && o.created_at.startsWith(yesterdayStr));
+            setOmsetKemarin(
+                yesterdayTrx.reduce((s, t) => s + (t.total_amount || 0), 0) +
+                yesterdayOnline.reduce((s, o) => s + (Number(o.total_bayar) || 0), 0)
+            );
+
+            // Recent 5 transaksi: gabungan offline + online, diurutkan terbaru
+            const recentOffline = trxArr.slice(0, 10).map(t => ({
+                id:         'off-' + t.id,
+                _tipe:      'Offline',
+                no_ref:     t.no_ref || ('#' + t.id),
+                sumber:     t.kasir_name || 'Kasir',
+                total:      t.total_amount || 0,
+                status:     t.status || 'selesai',
+                created_at: t.created_at,
+            }));
+            const recentOnline = ordersArr.slice(0, 10).map(o => ({
+                id:         'on-' + o.id,
+                _tipe:      'Online',
+                no_ref:     o.order_code,
+                sumber:     platformLabel(o.platform),
+                total:      Number(o.total_bayar) || 0,
+                status:     o.status_pembayaran === 'paid' ? 'paid' : 'pending',
+                created_at: o.created_at,
+            }));
+            const recentMerged = [...recentOffline, ...recentOnline]
+                .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+                .slice(0, 8);
+            setRecentTrx(recentMerged);
+
+            // Products
+            const { data: prodArr } = await supabase.from('products').select('*');
+            const prods = prodArr || [];
+            setTotalProduk(prods.length);
+            const low = prods.filter(p => p.stock <= 5).sort((a, b) => a.stock - b.stock);
+            setStokMenipis(low.length);
+            setLowStockProducts(low.slice(0, 6));
+
+            // Chart: last 7 days (offline + online gabungan)
+            const labels = [];
+            const omsetArr = [];
+            for (let i = 6; i >= 0; i--) {
+                const d = new Date(today);
+                d.setDate(today.getDate() - i);
+                const ds = d.toISOString().slice(0, 10);
+                labels.push(d.toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric' }));
+                const dayOffline = trxArr
+                    .filter(t => t.created_at && t.created_at.startsWith(ds) && t.status === 'selesai')
+                    .reduce((s, t) => s + (t.total_amount || 0), 0);
+                const dayOnline = doneOrders
+                    .filter(o => o.created_at && o.created_at.startsWith(ds))
+                    .reduce((s, o) => s + (Number(o.total_bayar) || 0), 0);
+                omsetArr.push(dayOffline + dayOnline);
+            }
+            setChartData({ labels, omset: omsetArr });
+
+            // Alert widgets (gunakan ordersArr yang sudah di-fetch di atas)
+            // status_pembayaran: 'pending' = belum bayar, 'paid' = sudah bayar
+            setUnpaidOrders(ordersArr.filter(o => o.status_pembayaran === 'pending'));
+            setDoneNoResi(ordersArr.filter(o => o.status_pembayaran === 'paid' && !o.no_resi));
+
+            setLoading(false);
+        }
+
+
+        // Trend %
+        function calcTrend(today, yesterday) {
+            if (yesterday === 0) return today > 0 ? 100 : 0;
+            return Math.round(((today - yesterday) / yesterday) * 100);
+        }
+        const trend = calcTrend(omsetHariIni, omsetKemarin);
+
+        return (
+            <div className="dashboard-container">
+                <Sidebar isExpanded={sidebarExpanded}
+                    onMouseEnter={() => setSidebarExpanded(true)}
+                    onMouseLeave={() => setSidebarExpanded(false)} />
+
+                <main className="main-content">
+                    <TopHeader onMenuToggle={() => setSidebarExpanded(s => !s)} userName={userName} />
+
+                    <div className="dashboard-content">
+
+                        {/* ── KPI Cards ── */}
+                        <div className="kpi-grid">
+                            <KpiCard
+                                icon="fas fa-coins"
+                                iconBg="linear-gradient(135deg,#667eea,#764ba2)"
+                                label="Omset Hari Ini"
+                                value={fmt(omsetHariIni)}
+                                sub={omsetKemarin > 0 ? `Kemarin ${fmt(omsetKemarin)}` : 'Belum ada data kemarin'}
+                                trend={loading ? undefined : trend}
+                            />
+                            <KpiCard
+                                icon="fas fa-receipt"
+                                iconBg="linear-gradient(135deg,#43cea2,#185a9d)"
+                                label="Transaksi Hari Ini"
+                                value={trxHariIni}
+                                sub={trxHariIni === 0 ? 'Belum ada transaksi' : `${trxHariIni} transaksi selesai`}
+                                subColor={trxHariIni > 0 ? '#2d9e6b' : '#aaa'}
+                            />
+                            <KpiCard
+                                icon="fas fa-cube"
+                                iconBg="linear-gradient(135deg,#4facfe,#00f2fe)"
+                                label="Total Produk"
+                                value={totalProduk}
+                                sub={`${totalProduk} produk terdaftar`}
+                            />
+                            <KpiCard
+                                icon="fas fa-exclamation-triangle"
+                                iconBg="linear-gradient(135deg,#fa709a,#fee140)"
+                                label="Stok Menipis"
+                                value={stokMenipis}
+                                sub={stokMenipis === 0 ? 'Semua stok aman ✓' : `${stokMenipis} produk perlu restock`}
+                                subColor={stokMenipis > 0 ? '#e53935' : '#2d9e6b'}
+                            />
+                        </div>
+
+                        {/* ── Alert Row: Unpaid & Done-tanpa-Resi ── */}
+                        {(unpaidOrders.length > 0 || doneNoResi.length > 0) && (
+                            <div className="alert-row">
+                                {unpaidOrders.length > 0 && (
+                                    <div className="alert-card alert-unpaid">
+                                        <div className="alert-card-header">
+                                            <div className="alert-card-title">
+                                                <i className="fas fa-clock"></i>
+                                                Pesanan Belum Dibayar
+                                                <span className="alert-badge">{unpaidOrders.length}</span>
+                                            </div>
+                                            <a href="pesanan.html" className="alert-see-all">Kelola <i className="fas fa-arrow-right"></i></a>
+                                        </div>
+                                        <div className="alert-list">
+                                            {unpaidOrders.slice(0, 4).map(o => (
+                                                <div className="alert-item" key={o.id}>
+                                                    <span className="alert-item-code">{o.order_code?.substring(0,8) + "…"}</span>
+                                                    <span className="alert-item-name">{o.nama}</span>
+                                                    <span className="alert-item-amount">{fmt(o.total_bayar)}</span>
+                                                </div>
+                                            ))}
+                                            {unpaidOrders.length > 4 && <p className="alert-more">+{unpaidOrders.length - 4} pesanan lainnya</p>}
+                                        </div>
+                                    </div>
+                                )}
+                                {doneNoResi.length > 0 && (
+                                    <div className="alert-card alert-noresi">
+                                        <div className="alert-card-header">
+                                            <div className="alert-card-title">
+                                                <i className="fas fa-truck"></i>
+                                                Sudah Dibayar — Belum Ada Resi
+                                                <span className="alert-badge alert-badge-blue">{doneNoResi.length}</span>
+                                            </div>
+                                            <a href="pesanan.html" className="alert-see-all">Input Resi <i className="fas fa-arrow-right"></i></a>
+                                        </div>
+                                        <div className="alert-list">
+                                            {doneNoResi.slice(0, 4).map(o => (
+                                                <div className="alert-item" key={o.id}>
+                                                    <span className="alert-item-code">{o.order_code?.substring(0,8) + "…"}</span>
+                                                    <span className="alert-item-name">{o.nama}</span>
+                                                    <span className="alert-item-amount">{fmt(o.total_bayar)}</span>
+                                                </div>
+                                            ))}
+                                            {doneNoResi.length > 4 && <p className="alert-more">+{doneNoResi.length - 4} pesanan lainnya</p>}
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                        )}
+
+                        {/* ── Chart ── */}
+                        {chartData && <WeeklyChart data={chartData} />}
+
+                        {/* ── Two Panels ── */}
+                        <div className="panels-grid">
+                            <RecentTransactions transactions={recentTrx} />
+                            <LowStockPanel products={lowStockProducts} />
+                        </div>
+
+
+                    </div>
+                </main>
+            </div>
+        );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<Dashboard />);
+</script>
+</body>
+</html>

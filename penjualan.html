@@ -1,0 +1,969 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Penjualan - BERDAGANG</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="penjualan.css">
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+    <style>
+        .stats-grid { display:flex; gap:16px; margin-bottom:20px; flex-wrap:nowrap; }
+        .stat-card {
+            flex:1; min-width:0; background:#fff; border-radius:10px; padding:18px 20px;
+            display:flex; align-items:center; gap:14px;
+            box-shadow:0 2px 8px rgba(0,0,0,0.07); border:1px solid #eee;
+        }
+        .stat-icon { width:46px; height:46px; border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:20px; flex-shrink:0; }
+        .icon-omset   { background:#eef7f2; color:#2d9e6b; }
+        .icon-offline { background:#fef0f2; color:#e63950; }
+        .icon-online  { background:#eef0ff; color:#667eea; }
+        .icon-qty     { background:#f0f9ff; color:#0ea5e9; }
+        .stat-info span { font-size:11px; color:#999; text-transform:uppercase; letter-spacing:0.5px; }
+        .stat-info h3   { font-size:18px; color:#222; font-weight:700; margin:2px 0 0; line-height:1.2; }
+        .stat-sub       { font-size:11px; color:#bbb; margin-top:2px; }
+        .report-card { background:#fff; border-radius:8px; overflow:hidden; box-shadow:0 2px 8px rgba(0,0,0,0.07); border:1px solid #eee; }
+        .card-header { padding:13px 16px; background:#f9f9f9; border-bottom:1px solid #eee; }
+        .card-header h4 { font-size:13px; color:#444; font-weight:600; margin:0; display:flex; align-items:center; gap:8px; }
+        .filter-row-laporan { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+        .week-hint { font-size:12px; color:#999; white-space:nowrap; padding:0 4px; }
+        @media(max-width:768px){
+            .stats-grid { flex-wrap:wrap; }
+            .stat-card  { min-width:calc(50% - 8px); }
+        }
+    </style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useRef, useEffect, useCallback } = React;
+
+/* ══════════════════════════════════════════════════════
+   SUPABASE
+══════════════════════════════════════════════════════ */
+const supabase = window.supabase.createClient(
+    "https://dqaemhwixndczeitfela.supabase.co",
+    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRxYWVtaHdpeG5kY3plaXRmZWxhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzI4NjM3NjksImV4cCI6MjA4ODQzOTc2OX0.vIVlUFGW8juZa4IWQCGrARqhxCXJ1MpPeUPOjsmjn-c"
+);
+
+const TRANSACTION_STATUS_COMPLETE = 'selesai';
+const ORDER_PAYMENT_PAID = 'paid';
+
+/* ══════════════════════════════════════════════════════
+   TIMEZONE HELPERS  (WIB = UTC+7)
+   Semua timestamp Supabase = UTC. Kita geser +7 jam manual
+   agar konsisten di semua browser, tidak bergantung locale.
+══════════════════════════════════════════════════════ */
+const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
+
+// Objek "WIB virtual" dari string UTC Supabase
+function wib(utcStr) {
+    return new Date(new Date(utcStr).getTime() + WIB_OFFSET_MS);
+}
+function wibHour(utcStr)       { return wib(utcStr).getUTCHours(); }
+function wibDayOfWeek(utcStr)  { return wib(utcStr).getUTCDay(); }  // 0=Sun..6=Sat
+function wibDate(utcStr)       { return wib(utcStr).getUTCDate(); }
+function wibMonth0(utcStr)     { return wib(utcStr).getUTCMonth(); } // 0-based
+function wibYMD(utcStr) {       // "YYYY-MM-DD" dalam WIB
+    const d = wib(utcStr);
+    return d.toISOString().slice(0,10);
+}
+
+// Tanggal WIB hari ini → "YYYY-MM-DD"
+function todayWIB() {
+    return new Date(Date.now() + WIB_OFFSET_MS).toISOString().slice(0,10);
+}
+function thisMonthWIB() { return todayWIB().slice(0,7); }
+function thisYearWIB()  { return todayWIB().slice(0,4); }
+
+// "YYYY-MM-DD" WIB + komponen jam → UTC ISO string untuk query Supabase
+// Contoh: "2026-06-01", 0,0,0,0 → "2026-05-31T17:00:00.000Z"  (WIB UTC+7)
+function wibToUTC(dateStr, h=0, m=0, s=0, ms=0) {
+    const [y, mo, d] = dateStr.split('-').map(Number);
+    // new Date(y,mo-1,d,h,m,s,ms) → local time browser (diasumsikan WIB)
+    // Cara ini bergantung pada locale browser. Agar browser-agnostic,
+    // kita hitung UTC manual:
+    const utcMs = Date.UTC(y, mo-1, d, h, m, s, ms) - WIB_OFFSET_MS;
+    return new Date(utcMs).toISOString();
+}
+
+// Bangun { start, end } UTC ISO untuk tiap mode filter
+function getRange(timeframe, val) {
+    // val format: "YYYY-MM-DD" untuk hari & minggu, "YYYY-MM" untuk bulan, "YYYY" untuk tahun
+    if (!val) return null;
+
+    if (timeframe === 'hari') {
+        return {
+            start: wibToUTC(val, 0, 0, 0, 0),
+            end:   wibToUTC(val, 23, 59, 59, 999),
+        };
+    }
+
+    if (timeframe === 'minggu') {
+        // val = "YYYY-MM-DD" (hari mana saja dalam minggu)
+        const parts = val.split('-').map(Number);
+        if (parts.length < 3 || isNaN(parts[2])) return null; // guard
+        const [y, mo, d] = parts;
+        // JS Date lokal untuk hitung hari-dalam-minggu (Senin=0..Minggu=6)
+        const t   = new Date(y, mo-1, d);
+        const dow = t.getDay() === 0 ? 6 : t.getDay() - 1; // Senin=0
+        const monD = new Date(y, mo-1, d - dow);
+        const sunD = new Date(y, mo-1, d - dow + 6);
+        const pad  = n => String(n).padStart(2,'0');
+        const monStr = `${monD.getFullYear()}-${pad(monD.getMonth()+1)}-${pad(monD.getDate())}`;
+        const sunStr = `${sunD.getFullYear()}-${pad(sunD.getMonth()+1)}-${pad(sunD.getDate())}`;
+        return {
+            start: wibToUTC(monStr, 0, 0, 0, 0),
+            end:   wibToUTC(sunStr, 23, 59, 59, 999),
+            monStr, sunStr,
+        };
+    }
+
+    if (timeframe === 'bulan') {
+        const [y, m] = val.split('-').map(Number);
+        const lastDay = new Date(y, m, 0).getDate();
+        const pad = n => String(n).padStart(2,'0');
+        return {
+            start: wibToUTC(`${y}-${pad(m)}-01`,              0, 0, 0, 0),
+            end:   wibToUTC(`${y}-${pad(m)}-${pad(lastDay)}`, 23, 59, 59, 999),
+        };
+    }
+
+    // tahun
+    const y = Number(val);
+    if (isNaN(y)) return null;
+    return {
+        start: wibToUTC(`${y}-01-01`, 0, 0, 0, 0),
+        end:   wibToUTC(`${y}-12-31`, 23, 59, 59, 999),
+    };
+}
+
+/* ══════════════════════════════════════════════════════
+   FORMAT HELPERS
+══════════════════════════════════════════════════════ */
+const BULAN = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+
+function fmtRp(val) {
+    return 'Rp ' + Number(val||0).toLocaleString('id-ID');
+}
+
+function fmtDT(utcStr) {
+    if (!utcStr) return '-';
+    const d = wib(utcStr);
+    const tgl = d.toLocaleDateString('id-ID', {
+        day:'2-digit', month:'short', year:'numeric', timeZone:'UTC'
+    });
+    const jam = d.toLocaleTimeString('id-ID', {
+        hour:'2-digit', minute:'2-digit', timeZone:'UTC'
+    });
+    return `${tgl} ${jam}`;
+}
+
+// Format tanggal WIB singkat dari UTC ISO string
+function fmtDateWIB(utcISO) {
+    const d = wib(utcISO);
+    return d.toLocaleDateString('id-ID', { day:'2-digit', month:'short', timeZone:'UTC' });
+}
+
+/* ══════════════════════════════════════════════════════
+   SIDEBAR
+══════════════════════════════════════════════════════ */
+function Sidebar({ isExpanded, onEnter, onLeave }) {
+    return (
+        <aside className={`sidebar ${isExpanded ? 'expanded' : ''}`}
+               onMouseEnter={onEnter} onMouseLeave={onLeave}>
+            <div className="sidebar-header">
+                <div className="logo-container"><i className="fas fa-bars"></i></div>
+                <h2>BERDAGANG</h2>
+            </div>
+            <nav className="sidebar-nav">
+                <a href="dashboard.html"  className="nav-item"><i className="fas fa-th-large"></i><span>Dashboard</span></a>
+                <a href="pesanan.html"    className="nav-item"><i className="fas fa-shopping-bag"></i><span>Pesanan</span></a>
+                <a href="penjualan.html"  className="nav-item active"><i className="fas fa-shopping-cart"></i><span>Penjualan</span></a>
+                <a href="produk.html"     className="nav-item"><i className="fas fa-cube"></i><span>Produk</span></a>
+                <a href="kasir.html"      className="nav-item"><i className="fas fa-cash-register"></i><span>Kasir</span></a>
+            </nav>
+        </aside>
+    );
+}
+
+/* ══════════════════════════════════════════════════════
+   TOP HEADER
+══════════════════════════════════════════════════════ */
+function TopHeader({ onToggle }) {
+    const [name, setName] = useState('...');
+    useEffect(() => {
+        supabase.auth.getUser().then(({ data }) => {
+            if (data?.user) setName(data.user.user_metadata?.full_name || data.user.email.split('@')[0]);
+            else window.location.href = 'index.html';
+        });
+    }, []);
+    return (
+        <header className="top-header">
+            <div className="header-left">
+                <button className="menu-toggle" onClick={onToggle}><i className="fas fa-bars"></i></button>
+            </div>
+            <div className="header-right">
+                <a href="#" className="filter-link">Jelajahi Fitur 🚀</a>
+                <div className="user-profile">
+                    <div className="user-info">
+                        <p className="user-name">{name}</p>
+                        <button className="logout-btn" onClick={async () => {
+                            await supabase.auth.signOut();
+                            setTimeout(() => { window.location.href = 'index.html'; }, 200);
+                        }}>Logout</button>
+                    </div>
+                </div>
+            </div>
+        </header>
+    );
+}
+
+/* ══════════════════════════════════════════════════════
+   TAB 1 — DAFTAR PENJUALAN
+   Offline : transactions (status='selesai') + transaction_items
+   Online  : orders (status_pembayaran='paid') + order_items(qty,subtotal,products.name)
+══════════════════════════════════════════════════════ */
+function DaftarPenjualan() {
+    const [rows,        setRows]        = useState([]);
+    const [loading,     setLoading]     = useState(true);
+    const [timeframe,   setTimeframe]   = useState('bulan');
+    const [filterVal,   setFilterVal]   = useState(() => thisMonthWIB());
+    const [fTipe,       setFTipe]       = useState('');
+    const [fSearch,     setFSearch]     = useState('');
+
+    // Reset filterVal saat timeframe berubah
+    useEffect(() => {
+        if (timeframe === 'hari' || timeframe === 'minggu') setFilterVal(todayWIB());
+        else if (timeframe === 'bulan') setFilterVal(thisMonthWIB());
+        else setFilterVal(thisYearWIB());
+    }, [timeframe]);
+
+    useEffect(() => { fetchAll(); }, [filterVal, timeframe]);
+
+    async function fetchAll() {
+        setLoading(true);
+        try {
+            const range = getRange(timeframe, filterVal);
+            if (!range) { setLoading(false); return; }
+            
+            // DEBUG: Log range untuk verifikasi
+            console.log(`[DaftarPenjualan] Timeframe: ${timeframe}, FilterVal: ${filterVal}`);
+            console.log(`[DaftarPenjualan] UTC Range Start: ${range.start}`);
+            console.log(`[DaftarPenjualan] UTC Range End: ${range.end}`);
+
+            // ── OFFLINE ──────────────────────────────────────────────────
+            const { data: trx } = await supabase
+                .from('transactions')
+                .select(`id, no_ref, kasir_name, payment_method,
+                         total_amount, status, sale_date,
+                         transaction_items(product_name, price, qty, subtotal)`)
+                .eq('status', TRANSACTION_STATUS_COMPLETE)
+                .gte('sale_date', range.start)
+                .lte('sale_date', range.end)
+                .order('sale_date', { ascending: false });
+
+            // ── ONLINE ───────────────────────────────────────────────────
+            const { data: ord } = await supabase
+                .from('orders')
+                .select(`id, order_code, platform, nama, phone,
+                         total_bayar, status_pesanan, status_pembayaran,
+                         no_resi, sale_date,
+                         order_items(qty, subtotal, products(name))`)
+                .eq('status_pembayaran', ORDER_PAYMENT_PAID)
+                .gte('sale_date', range.start)
+                .lte('sale_date', range.end)
+                .order('sale_date', { ascending: false });
+
+            const offline = (trx||[]).map(t => ({
+                _id: t.id, _tipe: 'Offline',
+                no_ref : t.no_ref || `TRX-${t.id}`,
+                tanggal: t.sale_date,
+                sumber : t.kasir_name || 'Kasir',
+                produk : (t.transaction_items||[]).map(i=>`${i.product_name} ×${i.qty}`).join(', ') || '-',
+                total  : Number(t.total_amount)||0,
+                metode : t.payment_method || 'cash',
+            }));
+
+            const online = (ord||[]).map(o => ({
+                _id: o.id, _tipe: 'Online',
+                no_ref      : o.order_code,
+                tanggal     : o.sale_date,
+                sumber      : o.platform || 'Online',
+                nama_pemesan: o.nama,
+                no_resi     : o.no_resi,
+                produk      : (o.order_items||[]).map(i=>`${i.products?.name||'?'} ×${i.qty}`).join(', ') || '-',
+                total       : Number(o.total_bayar)||0,
+                metode      : 'transfer',
+            }));
+
+            setRows([...offline,...online].sort((a,b)=>new Date(b.tanggal)-new Date(a.tanggal)));
+            
+            // DEBUG: Log data yang masuk
+            console.log(`[DaftarPenjualan] Offline records: ${offline.length}`, offline);
+            console.log(`[DaftarPenjualan] Online records: ${online.length}`, online);
+        } catch(e){ console.error('[DaftarPenjualan] Error:', e); }
+        setLoading(false);
+    }
+
+    // Filter client-side (date range sudah di-filter di server)
+    const filtered = rows.filter(o => {
+        if (fTipe && o._tipe !== fTipe) return false;
+        if (fSearch) {
+            const q = fSearch.toLowerCase();
+            if (!`${o.no_ref} ${o.nama_pemesan||''} ${o.sumber}`.toLowerCase().includes(q)) return false;
+        }
+        return true;
+    });
+
+    const totTampil   = filtered.reduce((s,o)=>s+o.total, 0);
+    const totOffline  = filtered.filter(o=>o._tipe==='Offline').reduce((s,o)=>s+o.total,0);
+    const totOnline   = filtered.filter(o=>o._tipe==='Online').reduce((s,o)=>s+o.total,0);
+
+    function exportPDF() {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF('l','mm','a4');
+        doc.setFont('Helvetica','bold'); doc.setFontSize(16);
+        doc.text('BERDAGANG - DAFTAR PENJUALAN', 14, 15);
+        doc.setFont('Helvetica','normal'); doc.setFontSize(9);
+        doc.text(`Cetak: ${new Date().toLocaleString('id-ID')}   Period: ${timeframe.toUpperCase()} - ${filterVal}   Tipe: ${fTipe||'Semua'}`, 14, 22);
+        doc.text(`Total: ${filtered.length} trx   Omset: ${fmtRp(totTampil)}   Offline: ${fmtRp(totOffline)}   Online: ${fmtRp(totOnline)}`, 14, 27);
+        doc.autoTable({
+            startY: 33,
+            head: [['#','TIPE','NO. REF','TANGGAL','SUMBER','PRODUK','TOTAL','METODE']],
+            body: filtered.map((o,i) => [
+                i+1, o._tipe, o.no_ref, fmtDT(o.tanggal),
+                o._tipe==='Online'&&o.nama_pemesan ? `${o.nama_pemesan} (${o.sumber})` : o.sumber,
+                o.produk, fmtRp(o.total), o.metode
+            ]),
+            theme:'grid',
+            headStyles:{ fillColor:[30,58,95], fontSize:8 },
+            styles:{ fontSize:8, cellPadding:2 },
+            columnStyles:{ 5:{ cellWidth:55 } },
+        });
+        doc.save(`daftar-penjualan-${todayWIB()}.pdf`);
+    }
+
+    // Render filter input berdasarkan timeframe
+    function FilterInput() {
+        if (timeframe==='hari') return (
+            <input type="date" className="filter-input"
+                   value={filterVal} onChange={e=>setFilterVal(e.target.value)}/>
+        );
+        if (timeframe==='minggu') return (
+            <input type="date" className="filter-input"
+                   value={filterVal} onChange={e=>setFilterVal(e.target.value)}
+                   title="Pilih tanggal mana saja dalam minggu yang diinginkan"/>
+        );
+        if (timeframe==='bulan') return (
+            <input type="month" className="filter-input"
+                   value={filterVal} onChange={e=>setFilterVal(e.target.value)}/>
+        );
+        return (
+            <input type="number" className="filter-input" min="2020" max="2099"
+                   style={{width:110}} value={filterVal}
+                   onChange={e=>setFilterVal(e.target.value)}/>
+        );
+    }
+
+    return (
+        <div>
+            {/* Filter Bar */}
+            <div className="filter-section">
+                <div className="filter-left" style={{flexWrap:'wrap',gap:'10px'}}>
+                    <select className="filter-input" style={{fontWeight:600,minWidth:120}}
+                            value={timeframe} onChange={e=>setTimeframe(e.target.value)}>
+                        <option value="hari">Per Hari</option>
+                        <option value="minggu">Per Minggu</option>
+                        <option value="bulan">Per Bulan</option>
+                        <option value="tahun">Per Tahun</option>
+                    </select>
+                    <FilterInput/>
+                    <select className="filter-input" value={fTipe} onChange={e=>setFTipe(e.target.value)}>
+                        <option value="">Semua Tipe</option>
+                        <option value="Offline">Offline (Kasir)</option>
+                        <option value="Online">Online (WA &amp; Tele)</option>
+                    </select>
+                    <input type="text" className="filter-input" placeholder="Cari no.ref / nama..."
+                           style={{minWidth:180}} value={fSearch} onChange={e=>setFSearch(e.target.value)}/>
+                </div>
+                <div style={{display:'flex',gap:'8px',flexShrink:0}}>
+                    <button className="create-btn" onClick={exportPDF} style={{background:'#2d9e6b'}}>
+                        <i className="fas fa-file-pdf"></i> Export PDF
+                    </button>
+                    <button className="create-btn" onClick={fetchAll}>
+                        <i className="fas fa-sync-alt"></i> Refresh
+                    </button>
+                </div>
+            </div>
+
+            {/* Mini summary */}
+            {!loading && filtered.length > 0 && (
+                <div style={{display:'flex',gap:'20px',padding:'10px 20px',
+                             background:'#f9f9f9',borderBottom:'1px solid #eee',
+                             fontSize:'13px',flexWrap:'wrap'}}>
+                    <span><strong>{filtered.length}</strong> transaksi</span>
+                    <span>Total: <strong style={{color:'#1e3a5f'}}>{fmtRp(totTampil)}</strong></span>
+                    <span style={{color:'#e63950'}}>Offline: <strong>{fmtRp(totOffline)}</strong></span>
+                    <span style={{color:'#667eea'}}>Online: <strong>{fmtRp(totOnline)}</strong></span>
+                </div>
+            )}
+
+            {/* Tabel */}
+            <div className="table-container">
+                {loading ? (
+                    <div className="loading-state">
+                        <i className="fas fa-spinner fa-spin"></i>
+                        <p>Memuat data penjualan...</p>
+                    </div>
+                ) : (
+                    <table className="data-table">
+                        <thead>
+                            <tr>
+                                <th>#</th><th>TIPE</th><th>NO. REF</th><th>TANGGAL</th>
+                                <th>SUMBER</th><th>PRODUK</th><th>TOTAL</th><th>METODE</th><th>STATUS</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {filtered.length === 0 ? (
+                                <tr className="empty-row">
+                                    <td colSpan="9"><p className="empty-message">Tidak ada transaksi ditemukan</p></td>
+                                </tr>
+                            ) : filtered.map((o,i) => (
+                                <tr key={`${o._tipe}-${o._id}`}>
+                                    <td style={{color:'#bbb',fontSize:'12px'}}>{i+1}</td>
+                                    <td>
+                                        <span className={`tipe-badge ${o._tipe==='Online'?'tipe-online':'tipe-offline'}`}>
+                                            {o._tipe==='Online'
+                                                ? <><i className="fas fa-globe"></i> Online</>
+                                                : <><i className="fas fa-store"></i> Offline</>}
+                                        </span>
+                                    </td>
+                                    <td className="order-code" style={{fontSize:'11px'}}>{o.no_ref}</td>
+                                    <td style={{fontSize:'12px'}}>{fmtDT(o.tanggal)}</td>
+                                    <td>
+                                        {o._tipe==='Online' && o.nama_pemesan ? (
+                                            <>
+                                                <span style={{display:'block',fontWeight:600}}>{o.nama_pemesan}</span>
+                                                <span style={{fontSize:'11px',color:'#999',textTransform:'capitalize'}}>
+                                                    <i className={o.sumber==='whatsapp'?'fab fa-whatsapp':'fab fa-telegram'}
+                                                       style={{color:o.sumber==='whatsapp'?'#25d366':'#229ed9'}}></i> {o.sumber}
+                                                </span>
+                                            </>
+                                        ) : o.sumber}
+                                    </td>
+                                    <td style={{maxWidth:'200px',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}
+                                        title={o.produk}>{o.produk}</td>
+                                    <td><strong>{fmtRp(o.total)}</strong></td>
+                                    <td style={{textTransform:'capitalize'}}>
+                                        {o._tipe==='Online' && o.no_resi
+                                            ? <>{o.metode}<br/><span style={{fontSize:'10px',color:'#667eea'}}><i className="fas fa-truck"></i> {o.no_resi}</span></>
+                                            : o.metode}
+                                    </td>
+                                    <td><span className="status-badge badge-success">selesai</span></td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                )}
+            </div>
+        </div>
+    );
+}
+
+/* ══════════════════════════════════════════════════════
+   TAB 2 — LAPORAN PENJUALAN
+   Semua data berbasis WIB. Range query ke Supabase dalam UTC.
+══════════════════════════════════════════════════════ */
+function LaporanTab() {
+    const [timeframe, setTimeframe] = useState('bulan');
+    // filterVal selalu string sesuai format masing-masing mode:
+    //   hari/minggu → "YYYY-MM-DD"
+    //   bulan       → "YYYY-MM"
+    //   tahun       → "YYYY"
+    const [filterVal, setFilterVal] = useState(() => thisMonthWIB());
+
+    const [sumOff,   setSumOff]   = useState(0);
+    const [sumOn,    setSumOn]    = useState(0);
+    const [trxOff,   setTrxOff]  = useState(0);
+    const [trxOn,    setTrxOn]   = useState(0);
+    const [sumQty,   setSumQty]  = useState(0);
+    const [chart,    setChart]   = useState({ labels:[], offline:[], online:[] });
+    const [channels, setChannels] = useState([]);
+    const [produk,   setProduk]  = useState([]);
+    const [loading,  setLoading] = useState(true);
+    const [weekLabel, setWeekLabel] = useState('');
+
+    const canvasRef      = useRef(null);
+    const chartInst      = useRef(null);
+
+    // Saat timeframe berubah → reset filterVal ke nilai default yang SESUAI FORMAT
+    useEffect(() => {
+        if (timeframe === 'hari' || timeframe === 'minggu') setFilterVal(todayWIB());
+        else if (timeframe === 'bulan') setFilterVal(thisMonthWIB());
+        else setFilterVal(thisYearWIB());
+    }, [timeframe]);
+
+    // Fetch data saat filterVal atau timeframe berubah
+    const doFetch = useCallback(async () => {
+        if (!filterVal) return;
+        const range = getRange(timeframe, filterVal);
+        if (!range) return;                          // guard: format belum sesuai
+
+        // Update label minggu
+        if (timeframe === 'minggu' && range.monStr && range.sunStr) {
+            setWeekLabel(`${fmtDateWIB(range.start)} – ${fmtDateWIB(range.end)}`);
+        } else {
+            setWeekLabel('');
+        }
+
+        setLoading(true);
+        try {
+            // OFFLINE: transactions + transaction_items + products(modal)
+            const { data: trxs } = await supabase
+                .from('transactions')
+                .select(`id, kasir_name, total_amount, sale_date,
+                         transaction_items(product_id, product_name, price, qty, subtotal,
+                             products(modal))`)
+                .eq('status', TRANSACTION_STATUS_COMPLETE)
+                .gte('sale_date', range.start)
+                .lte('sale_date', range.end)
+                .order('sale_date',{ascending:true});
+
+            // ONLINE: orders + order_items + products(name)
+            const { data: ords } = await supabase
+                .from('orders')
+                .select(`id, platform, nama, total_bayar, sale_date,
+                         order_items(qty, subtotal, products(name))`)
+                .eq('status_pembayaran', ORDER_PAYMENT_PAID)
+                .gte('sale_date', range.start)
+                .lte('sale_date', range.end)
+                .order('sale_date',{ascending:true});
+
+            processData(trxs||[], ords||[]);
+        } catch(e){ console.error(e); }
+        setLoading(false);
+    }, [timeframe, filterVal]);
+
+    useEffect(() => { doFetch(); }, [doFetch]);
+
+    /* ── processData ────────────────────────────────── */
+    function processData(trxs, ords) {
+        // ── Summary ──────────────────────────────────
+        let offOmset=0, offQty=0;
+        trxs.forEach(t => {
+            offOmset += Number(t.total_amount)||0;
+            (t.transaction_items||[]).forEach(i => { offQty += i.qty||0; });
+        });
+        let onOmset=0, onQty=0;
+        ords.forEach(o => {
+            onOmset += Number(o.total_bayar)||0;
+            (o.order_items||[]).forEach(i => { onQty += i.qty||0; });
+        });
+        setSumOff(offOmset); setSumOn(onOmset);
+        setTrxOff(trxs.length); setTrxOn(ords.length);
+        setSumQty(offQty + onQty);
+
+        // ── Chart grouping (semua WIB-aware) ─────────
+        let labels=[];
+        const mapOff={}, mapOn={};
+
+        if (timeframe === 'hari') {
+            labels = Array.from({length:24},(_,i)=>`${String(i).padStart(2,'0')}:00`);
+            labels.forEach(l=>{mapOff[l]=0; mapOn[l]=0;});
+            trxs.forEach(t=>{
+                const k=`${String(wibHour(t.sale_date)).padStart(2,'0')}:00`;
+                mapOff[k]=(mapOff[k]||0)+Number(t.total_amount||0);
+            });
+            ords.forEach(o=>{
+                const k=`${String(wibHour(o.sale_date)).padStart(2,'0')}:00`;
+                mapOn[k]=(mapOn[k]||0)+Number(o.total_bayar||0);
+            });
+
+        } else if (timeframe === 'minggu') {
+            labels = ['Senin','Selasa','Rabu','Kamis','Jumat','Sabtu','Minggu'];
+            labels.forEach(l=>{mapOff[l]=0; mapOn[l]=0;});
+            const idx = d => d===0?6:d-1; // Sun→6, Mon→0
+            trxs.forEach(t=>{
+                const k=labels[idx(wibDayOfWeek(t.sale_date))];
+                mapOff[k]=(mapOff[k]||0)+Number(t.total_amount||0);
+            });
+            ords.forEach(o=>{
+                const k=labels[idx(wibDayOfWeek(o.sale_date))];
+                mapOn[k]=(mapOn[k]||0)+Number(o.total_bayar||0);
+            });
+
+        } else if (timeframe === 'bulan') {
+            const [y,m] = filterVal.split('-').map(Number);
+            const days  = new Date(y,m,0).getDate();
+            const mnm   = BULAN[m-1];
+            labels = Array.from({length:days},(_,i)=>`${i+1} ${mnm}`);
+            labels.forEach(l=>{mapOff[l]=0; mapOn[l]=0;});
+            trxs.forEach(t=>{
+                const k=`${wibDate(t.sale_date)} ${mnm}`;
+                if(mapOff[k]!==undefined) mapOff[k]+=Number(t.total_amount||0);
+            });
+            ords.forEach(o=>{
+                const k=`${wibDate(o.sale_date)} ${mnm}`;
+                if(mapOn[k]!==undefined) mapOn[k]+=Number(o.total_bayar||0);
+            });
+
+        } else {
+            labels = [...BULAN];
+            labels.forEach(l=>{mapOff[l]=0; mapOn[l]=0;});
+            trxs.forEach(t=>{
+                const k=BULAN[wibMonth0(t.sale_date)];
+                mapOff[k]=(mapOff[k]||0)+Number(t.total_amount||0);
+            });
+            ords.forEach(o=>{
+                const k=BULAN[wibMonth0(o.sale_date)];
+                mapOn[k]=(mapOn[k]||0)+Number(o.total_bayar||0);
+            });
+        }
+
+        setChart({
+            labels,
+            offline: labels.map(l=>mapOff[l]||0),
+            online:  labels.map(l=>mapOn[l]||0),
+        });
+
+        // ── Channel / Kasir ───────────────────────────
+        const chMap={};
+        trxs.forEach(t=>{
+            const k=t.kasir_name||'Kasir';
+            if(!chMap[k]) chMap[k]={tipe:'offline',trx:0,qty:0,omset:0};
+            chMap[k].trx++; chMap[k].omset+=Number(t.total_amount||0);
+            (t.transaction_items||[]).forEach(i=>{ chMap[k].qty+=i.qty||0; });
+        });
+        ords.forEach(o=>{
+            const k=o.platform||'online';
+            if(!chMap[k]) chMap[k]={tipe:'online',trx:0,qty:0,omset:0};
+            chMap[k].trx++; chMap[k].omset+=Number(o.total_bayar||0);
+            (o.order_items||[]).forEach(i=>{ chMap[k].qty+=i.qty||0; });
+        });
+        setChannels(Object.entries(chMap).map(([n,v])=>({nama:n,...v})).sort((a,b)=>b.omset-a.omset));
+
+        // ── Produk Terlaris ───────────────────────────
+        const pMap={};
+        trxs.forEach(t=>{
+            (t.transaction_items||[]).forEach(i=>{
+                const p=i.product_name||'Unknown';
+                if(!pMap[p]) pMap[p]={qty:0,omset:0};
+                pMap[p].qty+=i.qty||0; pMap[p].omset+=Number(i.subtotal||0);
+            });
+        });
+        ords.forEach(o=>{
+            (o.order_items||[]).forEach(i=>{
+                const p=i.products?.name||'Unknown';
+                if(!pMap[p]) pMap[p]={qty:0,omset:0};
+                pMap[p].qty+=i.qty||0; pMap[p].omset+=Number(i.subtotal||0);
+            });
+        });
+        setProduk(Object.entries(pMap).map(([n,v])=>({nama:n,...v})).sort((a,b)=>b.omset-a.omset));
+    }
+
+    /* ── Chart.js ──────────────────────────────────── */
+    useEffect(() => {
+        if (!canvasRef.current || !chart.labels.length) return;
+        const ctx = canvasRef.current.getContext('2d');
+        if (chartInst.current) chartInst.current.destroy();
+
+        const grad = (c1,c2) => {
+            const g=ctx.createLinearGradient(0,0,0,300);
+            g.addColorStop(0,c1); g.addColorStop(1,c2); return g;
+        };
+        chartInst.current = new Chart(ctx,{
+            type:'bar',
+            data:{
+                labels:chart.labels,
+                datasets:[
+                    {
+                        label:'Offline (Kasir)',
+                        data:chart.offline,
+                        backgroundColor:grad('rgba(230,57,80,0.75)','rgba(230,57,80,0.15)'),
+                        borderColor:'#e63950', borderWidth:1.5, borderRadius:4, order:2,
+                    },
+                    {
+                        label:'Online (WA & Tele)',
+                        data:chart.online,
+                        backgroundColor:grad('rgba(102,126,234,0.75)','rgba(102,126,234,0.15)'),
+                        borderColor:'#667eea', borderWidth:1.5, borderRadius:4, order:2,
+                    },
+                    {
+                        label:'Total Gabungan',
+                        data:chart.labels.map((_,i)=>(chart.offline[i]||0)+(chart.online[i]||0)),
+                        type:'line', borderColor:'#2d9e6b', backgroundColor:'transparent',
+                        borderWidth:2.5, pointRadius:3, tension:0.4, fill:false, order:1,
+                    },
+                ],
+            },
+            options:{
+                responsive:true, maintainAspectRatio:false,
+                interaction:{ mode:'index', intersect:false },
+                plugins:{
+                    legend:{ display:true, position:'top', labels:{font:{size:12}} },
+                    tooltip:{ callbacks:{ label:c=>` ${c.dataset.label}: ${fmtRp(c.parsed.y)}` } },
+                },
+                scales:{
+                    x:{ grid:{display:false} },
+                    y:{ beginAtZero:true, ticks:{ callback:v=>'Rp '+Number(v).toLocaleString('id-ID') } },
+                },
+            },
+        });
+        return ()=>{ if(chartInst.current) chartInst.current.destroy(); };
+    }, [chart]);
+
+    /* ── Export PDF ─────────────────────────────────── */
+    function exportPDF() {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF('p','mm','a4');
+        doc.setFont('Helvetica','bold'); doc.setFontSize(16);
+        doc.text('BERDAGANG - LAPORAN PENJUALAN', 14, 15);
+        doc.setFont('Helvetica','normal'); doc.setFontSize(9);
+        doc.text(`Periode: ${timeframe.toUpperCase()} — ${filterVal}${weekLabel?' ('+weekLabel+')':''}`, 14, 22);
+        doc.text(`Cetak: ${new Date().toLocaleString('id-ID')}`, 14, 27);
+
+        doc.setFont('Helvetica','bold'); doc.text('1. RINGKASAN PERFORMA', 14, 35);
+        doc.autoTable({
+            startY:38,
+            head:[['METRIK','OFFLINE (KASIR)','ONLINE (WA & TELE)','TOTAL']],
+            body:[
+                ['Total Omset', fmtRp(sumOff), fmtRp(sumOn), fmtRp(sumOff+sumOn)],
+                ['Jumlah Transaksi', `${trxOff} trx`, `${trxOn} trx`, `${trxOff+trxOn} trx`],
+                ['Total Produk Terjual', '-', '-', `${sumQty} pcs`],
+            ],
+            theme:'striped', headStyles:{fillColor:[30,58,95]},
+        });
+
+        doc.setFont('Helvetica','bold');
+        doc.text('2. PENJUALAN PER CHANNEL', 14, doc.lastAutoTable.finalY+12);
+        doc.autoTable({
+            startY:doc.lastAutoTable.finalY+15,
+            head:[['CHANNEL','TIPE','TRX','QTY','OMSET']],
+            body:channels.map(c=>[c.nama, c.tipe==='offline'?'Offline':'Online', c.trx, c.qty + ' pcs', fmtRp(c.omset)]),
+            theme:'grid', headStyles:{fillColor:[45,158,107]},
+        });
+
+        doc.setFont('Helvetica','bold');
+        doc.text('3. PRODUK TERLARIS', 14, doc.lastAutoTable.finalY+12);
+        doc.autoTable({
+            startY:doc.lastAutoTable.finalY+15,
+            head:[['PRODUK','QTY','OMSET']],
+            body:produk.map(p=>[p.nama,`${p.qty} pcs`,fmtRp(p.omset)]),
+            theme:'grid', headStyles:{fillColor:[230,57,80]},
+        });
+
+        doc.save(`laporan-${timeframe}-${filterVal}.pdf`);
+    }
+
+    /* ── Render helper: filter input ─────────────────── */
+    function FilterInput() {
+        if (timeframe==='hari') return (
+            <input type="date" className="filter-input"
+                   value={filterVal} onChange={e=>setFilterVal(e.target.value)}/>
+        );
+        if (timeframe==='minggu') return (
+            <input type="date" className="filter-input"
+                   value={filterVal} onChange={e=>setFilterVal(e.target.value)}
+                   title="Pilih tanggal mana saja dalam minggu yang diinginkan"/>
+        );
+        if (timeframe==='bulan') return (
+            <input type="month" className="filter-input"
+                   value={filterVal} onChange={e=>setFilterVal(e.target.value)}/>
+        );
+        return (
+            <input type="number" className="filter-input" min="2020" max="2099"
+                   style={{width:110}} value={filterVal}
+                   onChange={e=>setFilterVal(e.target.value)}/>
+        );
+    }
+
+    const totalOmset = sumOff + sumOn;
+    const totalTrx   = trxOff + trxOn;
+
+    return (
+        <div>
+            {/* Filter Bar */}
+            <div className="filter-section">
+                <div className="filter-row-laporan">
+                    <select className="filter-input" style={{fontWeight:600,minWidth:130}}
+                            value={timeframe} onChange={e=>setTimeframe(e.target.value)}>
+                        <option value="hari">Per Hari</option>
+                        <option value="minggu">Per Minggu</option>
+                        <option value="bulan">Per Bulan</option>
+                        <option value="tahun">Per Tahun</option>
+                    </select>
+
+                    <FilterInput/>
+
+                    {weekLabel && (
+                        <span className="week-hint">{weekLabel}</span>
+                    )}
+                </div>
+                <div style={{display:'flex',gap:'8px',flexShrink:0}}>
+                    <button className="create-btn" onClick={exportPDF}
+                            style={{background:'#2d9e6b',whiteSpace:'nowrap'}}>
+                        <i className="fas fa-file-pdf"></i> Cetak PDF
+                    </button>
+                    <button className="create-btn" onClick={doFetch} style={{whiteSpace:'nowrap'}}>
+                        <i className="fas fa-sync-alt"></i> Tampilkan
+                    </button>
+                </div>
+            </div>
+
+            {loading ? (
+                <div className="loading-state">
+                    <i className="fas fa-spinner fa-spin"></i>
+                    <p>Mengompilasi laporan...</p>
+                </div>
+            ) : (
+                <>
+                    {/* Stat Cards */}
+                    <div className="stats-grid">
+                        <div className="stat-card">
+                            <div className="stat-icon icon-omset"><i className="fas fa-wallet"></i></div>
+                            <div className="stat-info">
+                                <span>Total Omset</span>
+                                <h3>{fmtRp(totalOmset)}</h3>
+                                <p className="stat-sub">{totalTrx} transaksi</p>
+                            </div>
+                        </div>
+                        <div className="stat-card">
+                            <div className="stat-icon icon-offline"><i className="fas fa-store"></i></div>
+                            <div className="stat-info">
+                                <span>Offline (Kasir)</span>
+                                <h3>{fmtRp(sumOff)}</h3>
+                                <p className="stat-sub">{trxOff} transaksi</p>
+                            </div>
+                        </div>
+                        <div className="stat-card">
+                            <div className="stat-icon icon-online"><i className="fas fa-globe"></i></div>
+                            <div className="stat-info">
+                                <span>Online (WA &amp; Tele)</span>
+                                <h3>{fmtRp(sumOn)}</h3>
+                                <p className="stat-sub">{trxOn} transaksi</p>
+                            </div>
+                        </div>
+                        <div className="stat-card">
+                            <div className="stat-icon icon-qty"><i className="fas fa-boxes"></i></div>
+                            <div className="stat-info">
+                                <span>Produk Terjual</span>
+                                <h3>{sumQty} pcs</h3>
+                                <p className="stat-sub">semua channel</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Chart */}
+                    <div style={{background:'#fff',padding:'20px',borderRadius:'8px',
+                                 boxShadow:'0 2px 8px rgba(0,0,0,0.07)',marginBottom:'20px',height:'380px'}}>
+                        <canvas ref={canvasRef} style={{width:'100%',height:'100%'}}></canvas>
+                    </div>
+
+                    {/* Tables */}
+                    <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(300px,1fr))',gap:'20px'}}>
+
+                        {/* Channel */}
+                        <div className="report-card">
+                            <div className="card-header">
+                                <h4><i className="fas fa-store-alt"></i> Penjualan per Channel</h4>
+                            </div>
+                            <table className="mini-table">
+                                <thead><tr><th>CHANNEL</th><th>TIPE</th><th>Trx</th><th>Qty</th><th>OMSET</th></tr></thead>
+                                <tbody>
+                                    {channels.length===0
+                                        ? <tr><td colSpan="5" style={{textAlign:'center',color:'#bbb',padding:'20px'}}>Tidak ada data</td></tr>
+                                        : channels.map((c,i)=>(
+                                            <tr key={i}>
+                                                <td style={{fontWeight:600}}>
+                                                    {c.tipe==='online'
+                                                        ? <i className={c.nama==='whatsapp'?'fab fa-whatsapp':c.nama==='telegram'?'fab fa-telegram':'fas fa-globe'}
+                                                             style={{marginRight:5,color:c.nama==='whatsapp'?'#25d366':'#229ed9'}}></i>
+                                                        : <i className="fas fa-cash-register" style={{marginRight:5,color:'#e63950'}}></i>
+                                                    }
+                                                    <span style={{textTransform:'capitalize'}}>{c.nama}</span>
+                                                </td>
+                                                <td>
+                                                    <span className={`tipe-badge ${c.tipe==='online'?'tipe-online':'tipe-offline'}`}
+                                                          style={{fontSize:10}}>
+                                                        {c.tipe==='online'?'Online':'Offline'}
+                                                    </span>
+                                                </td>
+                                                <td>{c.trx}</td>
+                                                <td>{c.qty} pcs</td>
+                                                <td><strong>{fmtRp(c.omset)}</strong></td>
+                                            </tr>
+                                        ))
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+
+                        {/* Produk Terlaris */}
+                        <div className="report-card">
+                            <div className="card-header">
+                                <h4><i className="fas fa-box"></i> Produk Terlaris</h4>
+                            </div>
+                            <table className="mini-table">
+                                <thead><tr><th>PRODUK</th><th>QTY</th><th>OMSET</th></tr></thead>
+                                <tbody>
+                                    {produk.length===0
+                                        ? <tr><td colSpan="3" style={{textAlign:'center',color:'#bbb',padding:'20px'}}>Tidak ada data</td></tr>
+                                        : produk.map((p,i)=>(
+                                            <tr key={i}>
+                                                <td style={{fontWeight:500}}>{p.nama}</td>
+                                                <td>{p.qty} pcs</td>
+                                                <td><strong>{fmtRp(p.omset)}</strong></td>
+                                            </tr>
+                                        ))
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </>
+            )}
+        </div>
+    );
+}
+
+/* ══════════════════════════════════════════════════════
+   ROOT
+══════════════════════════════════════════════════════ */
+function Penjualan() {
+    const [expanded, setExpanded] = useState(false);
+    const [tab,      setTab]      = useState('daftar');
+    return (
+        <div className="dashboard-container">
+            <Sidebar isExpanded={expanded} onEnter={()=>setExpanded(true)} onLeave={()=>setExpanded(false)}/>
+            <main className="main-content">
+                <TopHeader onToggle={()=>setExpanded(!expanded)}/>
+                <div className="dashboard-content">
+                    <div className="tabs-section">
+                        <div className="tabs-header">
+                            <button className={`tab-btn ${tab==='daftar'?'active':''}`} onClick={()=>setTab('daftar')}>
+                                <i className="fas fa-list"></i> Daftar Penjualan
+                            </button>
+                            <button className={`tab-btn ${tab==='laporan'?'active':''}`} onClick={()=>setTab('laporan')}>
+                                <i className="fas fa-chart-bar"></i> Laporan Penjualan
+                            </button>
+                        </div>
+                    </div>
+                    {tab==='daftar'  && <DaftarPenjualan/>}
+                    {tab==='laporan' && <LaporanTab/>}
+                </div>
+            </main>
+        </div>
+    );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<Penjualan/>);
+</script>
+</body>
+</html>

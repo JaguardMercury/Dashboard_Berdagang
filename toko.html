@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Toko - BERDAGANG</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="toko.css">
+    <!-- React Libraries -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <!-- Babel untuk JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <!-- Supabase -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+        const supabase = window.supabase.createClient(
+            "https://dqaemhwixndczeitfela.supabase.co",
+            "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRxYWVtaHdpeG5kY3plaXRmZWxhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzI4NjM3NjksImV4cCI6MjA4ODQzOTc2OX0.vIVlUFGW8juZa4IWQCGrARqhxCXJ1MpPeUPOjsmjn-c"
+        );
+
+        function Sidebar({ isExpanded, onMouseEnter, onMouseLeave }) {
+            return (
+                <aside 
+                    className={`sidebar ${isExpanded ? 'expanded' : 'collapsed'}`}
+                    onMouseEnter={onMouseEnter}
+                    onMouseLeave={onMouseLeave}
+                >
+                    <div className="sidebar-header">
+                        <div className="logo-container">
+                            <i className="fas fa-bars"></i>
+                        </div>
+                        <h2>BERDAGANG</h2>
+                    </div>
+
+                    <nav className="sidebar-nav">
+                        <a href="dashboard.html" className="nav-item" title="Dashboard">
+                            <i className="fas fa-th-large"></i>
+                            <span>Dashboard</span>
+                        </a>
+                        <a href="pesanan.html" className="nav-item" title="Pesanan">
+                            <i className="fas fa-shopping-bag"></i>
+                            <span>Pesanan</span>
+                        </a>
+                        <a href="penjualan.html" className="nav-item" title="Penjualan">
+                            <i className="fas fa-shopping-cart"></i>
+                            <span>Penjualan</span>
+                        </a>
+                        <a href="produk.html" className="nav-item" title="Produk">
+                            <i className="fas fa-cube"></i>
+                            <span>Produk</span>
+                        </a>
+                        <a href="toko.html" className="nav-item active" title="Toko">
+                            <i className="fas fa-store"></i>
+                            <span>Toko</span>
+                        </a>
+                        <a href="kasir.html" className="nav-item" title="Kasir">
+                            <i className="fas fa-cash-register"></i>
+                            <span>Kasir</span>
+                        </a>
+                    </nav>
+                </aside>
+            );
+        }
+
+        function TopHeader({ onMenuToggle }) {
+            const [userName, setUserName] = useState('Loading...');
+            useEffect(() => {
+                supabase.auth.getUser().then(({ data }) => {
+                    if (data && data.user) { setUserName(data.user.user_metadata?.full_name || data.user.email.split('@')[0]); }
+                    else { window.location.href = 'index.html'; }
+                });
+            }, []);
+            async function handleLogout() {
+                await supabase.auth.signOut();
+                setTimeout(() => { window.location.href = 'index.html'; }, 200);
+            }
+            return (
+                <header className="top-header">
+                    <div className="header-left">
+                        <button className="menu-toggle" onClick={onMenuToggle}>
+                            <i className="fas fa-bars"></i>
+                        </button>
+                    </div>
+                    <div className="header-right">
+                        <a href="#" className="filter-link">Jelajahi Fitur 🚀</a>
+                        <div className="user-profile">
+
+                            <div className="user-info">
+                                <p className="user-name">{userName}</p>
+                                <button className="logout-btn" onClick={handleLogout}>Logout</button>
+                            </div>
+                        </div>
+                    </div>
+                </header>
+            );
+        }
+
+        function Toko() {
+            const [sidebarExpanded, setSidebarExpanded] = useState(false);
+            const [searchText, setSearchText] = useState('');
+
+            return (
+                <div className="dashboard-container">
+                    <Sidebar 
+                        isExpanded={sidebarExpanded} 
+                        onMouseEnter={() => setSidebarExpanded(true)}
+                        onMouseLeave={() => setSidebarExpanded(false)}
+                    />
+
+                    <main className="main-content">
+                        <TopHeader onMenuToggle={() => setSidebarExpanded(!sidebarExpanded)} />
+
+                        <div className="dashboard-content">
+                            {/* Header Section */}
+                            <div className="page-header">
+                                <h1>Daftar Toko</h1>
+                            </div>
+
+                            {/* Search & Action Section */}
+                            <div className="search-action-section">
+                                <input 
+                                    type="text" 
+                                    placeholder="Search by store name or marketplace" 
+                                    className="search-input"
+                                    value={searchText}
+                                    onChange={(e) => setSearchText(e.target.value)}
+                                />
+                                <div className="action-buttons">
+                                    <button className="btn-secondary">
+                                        Integrasi Ulang
+                                    </button>
+                                    <button className="btn-primary">
+                                        <i className="fas fa-plus"></i>
+                                        Tambah Toko Baru
+                                    </button>
+                                </div>
+                            </div>
+
+                            {/* Empty State */}
+                            <div className="empty-state-container">
+                                <div className="empty-state-box">
+                                    <p className="empty-text">
+                                        Akun Anda masih belum memiliki toko terintegrasi.<br />
+                                        Yuk mulai integrasikan toko online Anda
+                                    </p>
+                                    <button className="btn-add-store">
+                                        <i className="fas fa-plus"></i>
+                                        Tambah toko baru
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </main>
+                </div>
+            );
+        }
+
+        // Render aplikasi
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<Toko />);
+    </script>
+</body>
+</html>

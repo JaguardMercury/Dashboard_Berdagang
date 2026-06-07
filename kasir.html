@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kasir - BERDAGANG</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="kasir.css">
+  <!-- React -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <!-- Babel -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <!-- Supabase -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+ 
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+
+    const supabase = window.supabase.createClient(
+      "https://dqaemhwixndczeitfela.supabase.co",
+      "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRxYWVtaHdpeG5kY3plaXRmZWxhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzI4NjM3NjksImV4cCI6MjA4ODQzOTc2OX0.vIVlUFGW8juZa4IWQCGrARqhxCXJ1MpPeUPOjsmjn-c"
+    );
+
+    const { useState, useEffect, useMemo } = React;
+
+    const fmt = (n) => 'Rp ' + (n || 0).toLocaleString('id-ID');
+
+    /* ---------- SIDEBAR ---------- */
+    function Sidebar({ isExpanded, onMouseEnter, onMouseLeave }) {
+      return (
+        <aside className={`sidebar ${isExpanded ? 'expanded' : 'collapsed'}`}
+          onMouseEnter={onMouseEnter} onMouseLeave={onMouseLeave}>
+          <div className="sidebar-header">
+            <div className="logo-container"><i className="fas fa-bars"></i></div>
+            <h2>BERDAGANG</h2>
+          </div>
+          <nav className="sidebar-nav">
+            <a href="dashboard.html" className="nav-item"><i className="fas fa-th-large"></i><span>Dashboard</span></a>
+            <a href="pesanan.html" className="nav-item"><i className="fas fa-shopping-bag"></i><span>Pesanan</span></a>
+            <a href="penjualan.html" className="nav-item"><i className="fas fa-shopping-cart"></i><span>Penjualan</span></a>
+            <a href="produk.html" className="nav-item"><i className="fas fa-cube"></i><span>Produk</span></a>
+            <a href="kasir.html" className="nav-item active"><i className="fas fa-cash-register"></i><span>Kasir</span></a>
+          </nav>
+        </aside>
+      );
+    }
+
+    /* ---------- TOP HEADER ---------- */
+    function TopHeader({ onMenuToggle }) {
+      const [userName, setUserName] = React.useState('Loading...');
+
+      React.useEffect(() => {
+        supabase.auth.getUser().then(({ data }) => {
+          if (data && data.user) {
+            setUserName(data.user.user_metadata?.full_name || data.user.email.split('@')[0]);
+          } else {
+            window.location.href = 'index.html';
+          }
+        });
+      }, []);
+
+      async function handleLogout() {
+        await supabase.auth.signOut();
+        setTimeout(() => { window.location.href = 'index.html'; }, 200);
+      }
+
+      return (
+        <header className="top-header">
+          <div className="header-left">
+            <button className="menu-toggle" onClick={onMenuToggle}><i className="fas fa-bars"></i></button>
+          </div>
+          <div className="header-right">
+            <a href="#" className="filter-link">Jelajahi Fitur 🚀</a>
+            <div className="user-profile">
+
+              <div className="user-info">
+                <p className="user-name">{userName}</p>
+                <button className="logout-btn" onClick={handleLogout}>Logout</button>
+              </div>
+            </div>
+          </div>
+        </header>
+      );
+    }
+
+    /* ---------- MODAL STRUK ---------- */
+    function StrukModal({ trx, onClose }) {
+      if (!trx) return null;
+      return (
+        <div className="modal-overlay" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+          <div className="modal-box">
+            <p className="modal-title">
+              <i className="fas fa-check-circle" style={{ color: '#2d9e6b' }}></i>
+              Transaksi Berhasil!
+            </p>
+            <div className="struk-box">
+              <div className="struk-row"><span>No. Referensi</span><strong>{trx.no_ref}</strong></div>
+              <div className="struk-row"><span>Kasir</span><strong>{trx.kasir_name || '-'}</strong></div>
+              <div className="struk-row"><span>Metode Bayar</span><strong style={{ textTransform: 'capitalize' }}>{trx.payment_method}</strong></div>
+              <hr className="struk-divider" />
+              <div className="detail-items-list">
+                {(trx._items || []).map((item, i) => (
+                  <div className="detail-item-row" key={i}>
+                    <span>{item.product_name} ×{item.qty}</span>
+                    <span>{fmt(item.subtotal)}</span>
+                  </div>
+                ))}
+              </div>
+              <hr className="struk-divider" />
+              <div className="struk-row struk-total"><span>Total</span><span>{fmt(trx.total_amount)}</span></div>
+              <div className="struk-row"><span>Bayar</span><span>{fmt(trx.paid_amount)}</span></div>
+              <div className="struk-row struk-kembalian"><span>Kembalian</span><span>{fmt(trx.change_amount)}</span></div>
+            </div>
+            <button className="modal-close" onClick={onClose}>Tutup</button>
+          </div>
+        </div>
+      );
+    }
+
+    /* ---------- MODAL DETAIL RIWAYAT ---------- */
+    function DetailModal({ trx, items, onClose }) {
+      if (!trx) return null;
+      return (
+        <div className="modal-overlay" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+          <div className="modal-box">
+            <p className="modal-title">
+              <i className="fas fa-receipt" style={{ color: '#667eea' }}></i>
+              Detail Transaksi
+            </p>
+            <div className="struk-box">
+              <div className="struk-row"><span>No. Referensi</span><strong>{trx.no_ref}</strong></div>
+              <div className="struk-row"><span>Kasir</span><strong>{trx.kasir_name || '-'}</strong></div>
+              <div className="struk-row"><span>Metode Bayar</span><strong style={{ textTransform: 'capitalize' }}>{trx.payment_method}</strong></div>
+              <div className="struk-row"><span>Status</span>
+                <span className={trx.status === 'selesai' ? 'badge-selesai' : 'badge-batal'}>{trx.status}</span>
+              </div>
+              <div className="struk-row"><span>Tanggal</span><strong>{new Date(trx.created_at).toLocaleString('id-ID')}</strong></div>
+              <hr className="struk-divider" />
+              <div className="detail-items-list">
+                {items.map((item, i) => (
+                  <div className="detail-item-row" key={i}>
+                    <span>{item.product_name} ×{item.qty}</span>
+                    <span>{fmt(item.subtotal)}</span>
+                  </div>
+                ))}
+              </div>
+              <hr className="struk-divider" />
+              <div className="struk-row struk-total"><span>Total</span><span>{fmt(trx.total_amount)}</span></div>
+              <div className="struk-row"><span>Bayar</span><span>{fmt(trx.paid_amount)}</span></div>
+              <div className="struk-row struk-kembalian"><span>Kembalian</span><span>{fmt(trx.change_amount)}</span></div>
+            </div>
+            <button className="modal-close" onClick={onClose}>Tutup</button>
+          </div>
+        </div>
+      );
+    }
+
+    /* ---------- MAIN APP ---------- */
+    function KasirApp() {
+      const [sidebarExpanded, setSidebarExpanded] = useState(false);
+      const [activeTab, setActiveTab]   = useState('kasir');
+      const [products, setProducts]     = useState([]);
+      const [transactions, setTransactions] = useState([]);
+      const [searchProduk, setSearchProduk] = useState('');
+      const [keranjang, setKeranjang]   = useState([]);   // [{ product, qty }]
+      const [kasirName, setKasirName]   = useState('');
+      const [payMethod, setPayMethod]   = useState('cash');
+      const [bayar, setBayar]           = useState('');
+      const [loading, setLoading]       = useState(false);
+      const [struk, setStruk]           = useState(null);
+      const [detailTrx, setDetailTrx]   = useState(null);
+      const [detailItems, setDetailItems] = useState([]);
+      const [filterDate, setFilterDate] = useState('');
+
+      useEffect(() => {
+        loadProducts();
+        loadTransactions();
+        // Auto-isi nama kasir dengan email user yang sedang login
+        supabase.auth.getSession().then(({ data }) => {
+          const email = data?.session?.user?.email;
+          if (email) setKasirName(email);
+        });
+      }, []);
+
+      async function loadProducts() {
+        const { data } = await supabase.from('products').select('*').order('name');
+        setProducts(data || []);
+      }
+
+      async function loadTransactions() {
+        const { data } = await supabase.from('transactions').select('*').order('created_at', { ascending: false });
+        setTransactions(data || []);
+      }
+
+      /* --- Keranjang --- */
+      function tambahKeranjang(produk) {
+        if (produk.stock <= 0) return;
+        setKeranjang(prev => {
+          const ada = prev.find(k => k.product.id === produk.id);
+          if (ada) {
+            if (ada.qty >= produk.stock) return prev; // jangan melebihi stok
+            return prev.map(k => k.product.id === produk.id ? { ...k, qty: k.qty + 1 } : k);
+          }
+          return [...prev, { product: produk, qty: 1 }];
+        });
+      }
+
+      function ubahQty(productId, delta) {
+        setKeranjang(prev =>
+          prev.map(k => k.product.id === productId
+            ? { ...k, qty: Math.max(1, Math.min(k.qty + delta, k.product.stock)) }
+            : k
+          )
+        );
+      }
+
+      function hapusItem(productId) {
+        setKeranjang(prev => prev.filter(k => k.product.id !== productId));
+      }
+
+      function clearKeranjang() {
+        setKeranjang([]);
+        setBayar('');
+      }
+
+      const totalBelanja = keranjang.reduce((s, k) => s + k.product.sell_price * k.qty, 0);
+      const jumlahBayar  = Number(bayar) || 0;
+      const kembalian    = jumlahBayar - totalBelanja;
+
+      // Format tampilan input uang bayar: "Rp. 50.000"
+      const bayarDisplay = bayar ? 'Rp. ' + Number(bayar).toLocaleString('id-ID') : '';
+      function handleBayarChange(e) {
+        const raw = e.target.value.replace(/[^0-9]/g, '');
+        setBayar(raw);
+      }
+
+      /* --- Proses Transaksi --- */
+      async function prosesTransaksi() {
+        if (keranjang.length === 0) return;
+        if (payMethod === 'cash' && jumlahBayar < totalBelanja) {
+          alert('Jumlah bayar kurang dari total belanja!');
+          return;
+        }
+        setLoading(true);
+
+        // Generate no referensi
+        const noRef = 'TRX-' + Date.now();
+        const changeAmt = payMethod === 'cash' ? Math.max(0, kembalian) : 0;
+
+        // Insert transaksi
+        const { data: trxData, error: trxErr } = await supabase.from('transactions').insert([{
+          no_ref: noRef,
+          kasir_name: kasirName || 'Kasir',
+          payment_method: payMethod,
+          total_amount: totalBelanja,
+          paid_amount: payMethod === 'cash' ? jumlahBayar : totalBelanja,
+          change_amount: changeAmt,
+          status: 'selesai'
+        }]).select().single();
+
+        if (trxErr) { alert('Gagal menyimpan transaksi!'); setLoading(false); return; }
+
+        // Insert item-item
+        const itemsToInsert = keranjang.map(k => ({
+          transaction_id: trxData.id,
+          product_id: k.product.id,
+          product_name: k.product.name,
+          price: k.product.sell_price,
+          qty: k.qty,
+          subtotal: k.product.sell_price * k.qty
+        }));
+        const { error: itemsErr } = await supabase.from('transaction_items').insert(itemsToInsert);
+        if (itemsErr) console.error('[Kasir] transaction_items insert error:', itemsErr);
+
+        // Update stok produk + insert stock_movements
+        for (const k of keranjang) {
+          const newStock = Math.max(0, (k.product.stock || 0) - k.qty);
+          await supabase.from('products').update({ stock: newStock }).eq('id', k.product.id);
+          const { error: smErr } = await supabase.from('stock_movements').insert([{
+            product_id: k.product.id,
+            product_name: k.product.name,
+            type: 'keluar',
+            qty: k.qty,
+            notes: `Penjualan kasir - ${noRef}`
+          }]);
+          if (smErr) console.error('[Kasir] stock_movements insert error:', smErr, 'product_id:', k.product.id);
+        }
+
+        setLoading(false);
+        setStruk({ ...trxData, _items: itemsToInsert });
+        clearKeranjang();
+        loadProducts();
+        loadTransactions();
+      }
+
+      /* --- Detail Riwayat --- */
+      async function lihatDetail(trx) {
+        const { data } = await supabase.from('transaction_items').select('*').eq('transaction_id', trx.id);
+        setDetailItems(data || []);
+        setDetailTrx(trx);
+      }
+
+      /* --- Statistik hari ini --- */
+      const today = new Date().toISOString().slice(0, 10);
+      const trxHariIni = transactions.filter(t => t.created_at && t.created_at.startsWith(today) && t.status === 'selesai');
+      const totalHariIni = trxHariIni.reduce((s, t) => s + (t.total_amount || 0), 0);
+
+      const filteredTrx = transactions.filter(t => {
+        if (!filterDate) return true;
+        return t.created_at && t.created_at.startsWith(filterDate);
+      });
+
+      const produkFiltered = products.filter(p =>
+        p.name.toLowerCase().includes(searchProduk.toLowerCase())
+      );
+
+      return (
+        <React.Fragment>
+          <div className="dashboard-container">
+            <Sidebar isExpanded={sidebarExpanded}
+              onMouseEnter={() => setSidebarExpanded(true)}
+              onMouseLeave={() => setSidebarExpanded(false)}
+            />
+
+            <main className="main-content">
+              <TopHeader onMenuToggle={() => setSidebarExpanded(!sidebarExpanded)} />
+
+              <div className="dashboard-content">
+
+                {/* Tabs */}
+                <div className="kasir-tabs">
+                  <button className={`kasir-tab-btn ${activeTab === 'kasir' ? 'active' : ''}`}
+                    onClick={() => setActiveTab('kasir')}>
+                    <i className="fas fa-cash-register" style={{ marginRight: 6 }}></i>Kasir
+                  </button>
+                  <button className={`kasir-tab-btn ${activeTab === 'riwayat' ? 'active' : ''}`}
+                    onClick={() => setActiveTab('riwayat')}>
+                    <i className="fas fa-history" style={{ marginRight: 6 }}></i>Riwayat Transaksi
+                  </button>
+                </div>
+
+                {/* ===== TAB KASIR ===== */}
+                {activeTab === 'kasir' && (
+                  <div>
+                    {/* Stat cards */}
+                    <div className="kasir-stat-grid">
+                      <div className="kasir-stat-card purple">
+                        <div className="label">Total Penjualan Hari Ini</div>
+                        <div className="value">{fmt(totalHariIni)}</div>
+                      </div>
+                      <div className="kasir-stat-card green">
+                        <div className="label">Transaksi Hari Ini</div>
+                        <div className="value">{trxHariIni.length} transaksi</div>
+                      </div>
+                      <div className="kasir-stat-card blue">
+                        <div className="label">Total Produk Aktif</div>
+                        <div className="value">{products.filter(p => p.stock > 0).length} produk</div>
+                      </div>
+                    </div>
+
+                    {/* Layout 2 panel */}
+                    <div className="kasir-layout">
+
+                      {/* Panel Kiri: Daftar Produk */}
+                      <div className="panel-produk">
+                        <div className="panel-produk-header">
+                          <h2><i className="fas fa-th" style={{ color: '#667eea', marginRight: 8 }}></i>Pilih Produk</h2>
+                          <input
+                            className="kasir-search"
+                            placeholder="Cari produk..."
+                            value={searchProduk}
+                            onChange={e => setSearchProduk(e.target.value)}
+                          />
+                        </div>
+                        <div className="produk-grid">
+                          {produkFiltered.length === 0 && (
+                            <div style={{ gridColumn: '1/-1', textAlign: 'center', color: '#bbb', padding: 40 }}>
+                              <i className="fas fa-box-open" style={{ fontSize: '2rem', marginBottom: 8, display: 'block' }}></i>
+                              Tidak ada produk
+                            </div>
+                          )}
+                          {produkFiltered.map(p => (
+                            <div key={p.id}
+                              className={`produk-card ${p.stock <= 0 ? 'habis' : ''}`}
+                              onClick={() => tambahKeranjang(p)}
+                              title={p.stock <= 0 ? 'Stok habis' : `Klik untuk tambah ke keranjang`}
+                            >
+                              {p.image_url
+                                ? <img src={p.image_url} className="produk-card-img" alt={p.name} />
+                                : <div className="produk-card-img-placeholder">🛍️</div>
+                              }
+                              <div className="produk-card-name">{p.name}</div>
+                              <div className="produk-card-price">{fmt(p.sell_price)}</div>
+                              <div className={`produk-card-stock ${p.stock <= 0 ? 'empty' : p.stock <= 5 ? 'low' : ''}`}>
+                                {p.stock <= 0 ? 'Habis' : `Stok: ${p.stock}`}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Panel Kanan: Keranjang */}
+                      <div className="panel-keranjang">
+                        <div className="keranjang-header">
+                          <h2><i className="fas fa-shopping-cart" style={{ marginRight: 8 }}></i>Keranjang</h2>
+                          <p>{keranjang.length} item dalam keranjang</p>
+                        </div>
+
+                        <div className="keranjang-items">
+                          {keranjang.length === 0 && (
+                            <div className="keranjang-empty">
+                              <i className="fas fa-cart-arrow-down"></i>
+                              <p>Belum ada produk dipilih.<br/>Klik produk di kiri untuk menambahkan.</p>
+                            </div>
+                          )}
+                          {keranjang.map(k => (
+                            <div className="keranjang-item" key={k.product.id}>
+                              <div className="keranjang-item-info">
+                                <div className="keranjang-item-name">{k.product.name}</div>
+                                <div className="keranjang-item-price">{fmt(k.product.sell_price)} / pcs</div>
+                              </div>
+                              <div className="keranjang-qty-ctrl">
+                                <button className="btn-qty" onClick={() => ubahQty(k.product.id, -1)}>−</button>
+                                <span className="qty-num">{k.qty}</span>
+                                <button className="btn-qty" onClick={() => ubahQty(k.product.id, +1)}>+</button>
+                              </div>
+                              <div className="keranjang-item-subtotal">{fmt(k.product.sell_price * k.qty)}</div>
+                              <button className="btn-hapus-item" onClick={() => hapusItem(k.product.id)}>
+                                <i className="fas fa-times"></i>
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+
+                        {/* Ringkasan & Form Bayar */}
+                        <div className="keranjang-summary">
+                          <div className="summary-row">
+                            <span>Subtotal ({keranjang.reduce((s,k) => s+k.qty, 0)} item)</span>
+                            <span>{fmt(totalBelanja)}</span>
+                          </div>
+                          <div className="summary-row total">
+                            <span>TOTAL</span>
+                            <span>{fmt(totalBelanja)}</span>
+                          </div>
+
+                          <div className="bayar-form">
+                            <label>Nama Kasir</label>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: '#f0f4ff', border: '1.5px solid #c7d2fe', borderRadius: 10, padding: '10px 14px', fontSize: '0.9rem', color: '#3b4fce', fontWeight: 600 }}>
+                              <i className="fas fa-user-circle" style={{ fontSize: '1rem' }}></i>
+                              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                {kasirName || 'Memuat...'}
+                              </span>
+                            </div>
+
+                            <label>Metode Pembayaran</label>
+                            <select value={payMethod} onChange={e => setPayMethod(e.target.value)}>
+                              <option value="cash">Cash</option>
+                              <option value="transfer">Transfer Bank</option>
+                              <option value="qris">QRIS</option>
+                            </select>
+
+                            {payMethod === 'cash' && (
+                              <>
+                                <label>Uang Bayar</label>
+                                <input type="text" placeholder="Rp. 0"
+                                  value={bayarDisplay} onChange={handleBayarChange} />
+                                {jumlahBayar > 0 && (
+                                  <div className="summary-row kembalian">
+                                    <span>Kembalian</span>
+                                    <span>{kembalian >= 0 ? fmt(kembalian) : <span style={{color:'#e53935'}}>Kurang {fmt(-kembalian)}</span>}</span>
+                                  </div>
+                                )}
+                              </>
+                            )}
+
+                            <button
+                              className="btn-proses"
+                              onClick={prosesTransaksi}
+                              disabled={loading || keranjang.length === 0 || (payMethod === 'cash' && jumlahBayar < totalBelanja)}
+                            >
+                              {loading
+                                ? <><i className="fas fa-spinner fa-spin"></i> Memproses...</>
+                                : <><i className="fas fa-check"></i> Proses Transaksi</>
+                              }
+                            </button>
+
+                            {keranjang.length > 0 && (
+                              <button className="btn-clear" onClick={clearKeranjang}>
+                                <i className="fas fa-trash"></i> Kosongkan Keranjang
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                    </div>
+                  </div>
+                )}
+
+                {/* ===== TAB RIWAYAT ===== */}
+                {activeTab === 'riwayat' && (
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 18 }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                        <label style={{ fontSize: '0.78rem', fontWeight: 600, color: '#888', textTransform: 'uppercase' }}>Filter Tanggal</label>
+                        <input type="date" className="filter-input"
+                          value={filterDate} onChange={e => setFilterDate(e.target.value)} />
+                      </div>
+                      {filterDate && (
+                        <button onClick={() => setFilterDate('')}
+                          style={{ marginTop: 18, padding: '8px 14px', border: '1px solid #ddd', borderRadius: 8, cursor: 'pointer', background: '#fff', fontSize: '0.82rem' }}>
+                          Reset
+                        </button>
+                      )}
+                      <div style={{ marginLeft: 'auto', fontSize: '0.85rem', color: '#888' }}>
+                        {filteredTrx.length} transaksi ditemukan
+                      </div>
+                    </div>
+
+                    <div className="riwayat-table-wrap">
+                      <table className="riwayat-table">
+                        <thead>
+                          <tr>
+                            <th>No</th>
+                            <th>No. Referensi</th>
+                            <th>Tanggal</th>
+                            <th>Kasir</th>
+                            <th>Metode</th>
+                            <th>Total</th>
+                            <th>Status</th>
+                            <th style={{ textAlign: 'center' }}>Detail</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {filteredTrx.length === 0 && (
+                            <tr><td colSpan="8" style={{ textAlign: 'center', padding: 40, color: '#bbb' }}>Belum ada transaksi</td></tr>
+                          )}
+                          {filteredTrx.map((t, i) => (
+                            <tr key={t.id}>
+                              <td style={{ color: '#bbb', fontSize: '0.78rem' }}>{i + 1}</td>
+                              <td style={{ fontFamily: 'monospace', fontWeight: 600, color: '#667eea' }}>{t.no_ref}</td>
+                              <td style={{ fontSize: '0.82rem', color: '#888' }}>
+                                {new Date(t.created_at).toLocaleString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                              </td>
+                              <td>{t.kasir_name || '-'}</td>
+                              <td style={{ textTransform: 'capitalize' }}>{t.payment_method}</td>
+                              <td style={{ fontWeight: 700, color: '#1a1a2e' }}>{fmt(t.total_amount)}</td>
+                              <td>
+                                <span className={t.status === 'selesai' ? 'badge-selesai' : 'badge-batal'}>{t.status}</span>
+                              </td>
+                              <td style={{ textAlign: 'center' }}>
+                                <button className="btn-detail-trx" onClick={() => lihatDetail(t)}>
+                                  <i className="fas fa-eye"></i> Detail
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+
+              </div>
+            </main>
+          </div>
+
+          {/* Modal Struk Sukses */}
+          {struk && <StrukModal trx={struk} onClose={() => setStruk(null)} />}
+
+          {/* Modal Detail Riwayat */}
+          {detailTrx && <DetailModal trx={detailTrx} items={detailItems} onClose={() => { setDetailTrx(null); setDetailItems([]); }} />}
+
+        </React.Fragment>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<KasirApp />);
+
+  </script>
+</body>
+</html>
